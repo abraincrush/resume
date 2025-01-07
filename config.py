@@ -4,7 +4,7 @@ class Config:
     MYSQL_DIALECT = 'mysql'
     MYSQL_DRIVER = 'pymysql'
     MYSQL_USERNAME = 'root'
-    MYSQL_PASSWORD = 'Zjqzh-0419'
+    MYSQL_PASSWORD = '123456'
     MYSQL_HOST = 'localhost'
     MYSQL_PORT = 3306
     MYSQL_DB = 'shop_project'
