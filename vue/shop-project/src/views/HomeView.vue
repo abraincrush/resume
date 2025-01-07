@@ -185,7 +185,7 @@ const handleFileUpload = (event) => {
     formData.append('resume', file);
 
     // 调用后端的上传 API
-    fetch('http://127.0.0.1:5000/resumes/upload-resume/', {
+    fetch('http://127.0.0.1:5000/resume/upload-resume/', {
       method: 'POST',
       body: formData,
     })
@@ -206,7 +206,7 @@ const handleFileUpload = (event) => {
 
 // 获取简历列表
 const fetchResumes = () => {
-  fetch('http://127.0.0.1:5000/resumes/list-resumes/', {
+  fetch('http://127.0.0.1:5000/resume/list-resumes/', {
   })
   .then(response => response.json())
   .then(data => {
@@ -223,7 +223,7 @@ const fetchResumes = () => {
 
 // 查看/下载简历
 const viewResume = (resume) => {
-  window.open(`http://127.0.0.1:5000/resumes/${resume.name}`, '_blank');
+  window.open(`http://127.0.0.1:5000/resume/${resume.name}`, '_blank');
 };
 
 
@@ -231,7 +231,7 @@ const viewResume = (resume) => {
 const evaluateResume = (resume) => {
   const dataToSend = { resumeName: resume.name };  // 发送简历的名称
 
-  fetch('http://127.0.0.1:5000/resumes/evaluate/', {
+  fetch('http://127.0.0.1:5000/resume/evaluate/', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
