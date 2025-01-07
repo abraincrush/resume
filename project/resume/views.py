@@ -10,7 +10,7 @@ from .ai_evaluation import evaluate_resume_with_qianwen
 from .resume_extraction import extract_text_from_pdf
 
 # 简历文件夹路径
-RESUME_FOLDER = 'D:\\code\\shop_project\\boss\\statics\\resumes'  # 根据项目结构调整路径
+RESUME_FOLDER = os.path.join(os.path.dirname(__file__), 'resumes')  # 根据项目结构调整路径
 
 # 使用常规的路由来定义一些简单的API接口
 @resume_bp.route('/')
