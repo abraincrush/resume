@@ -62,6 +62,7 @@ const submitForm = () => {
             type: 'success',
           })
           sessionStorage.setItem('token', res.data.data.token)
+          sessionStorage.setItem('username', res.data.data.name)
           router.push('/')
         } else {
           ElMessage.warning(res.data.msg)

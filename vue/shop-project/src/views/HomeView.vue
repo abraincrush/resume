@@ -10,7 +10,7 @@
                 </el-icon>
                 <div class="user">
                     <div class="avatar-wrapper"></div>
-                    <span class="username">user</span>
+                    <span class="username">{{ username }}</span>
                 </div>
                 <el-icon class="switchbuttom">
                     <SwitchButton />
@@ -162,8 +162,13 @@ const filteredResumes = computed(() =>
 
 const dialogVisible = ref(false);  // 控制模态框显示
 const resumesData = ref([]);       // 存储简历列表数据
+const username = ref("");
 
 
+onMounted(() => {
+      // 从 sessionStorage 中获取用户名
+      username.value = sessionStorage.getItem("username") || "游客";
+});
 
 // 打开模态框
 const openDialog = () => {

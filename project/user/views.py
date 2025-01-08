@@ -12,19 +12,19 @@ def index():
 
 @user_bp.route('/login/', methods=['POST'])
 def login():
-    
     name = request.get_json().get('name')
     pwd = request.get_json().get('pwd')
-    
+
     if not all([name, pwd]):
-        return {'status':400, 'msg':"参数不完整"}
+        return {'status': 400, 'msg': "参数不完整"}
     else:
         user = models.User.query.filter_by(name=name).first()
         if user:
             if user.check_password(pwd):
-                token = generate_token({'id':user.id})
-                return  {'status':200, 'msg':"登录成功", 'data':{'token':token}}, 200
-        return {'status':400, 'msg':"用户名或密码错误"}
+                token = generate_token({'id': user.id})
+                # 返回用户名
+                return {'status': 200, 'msg': "登录成功", 'data': {'token': token, 'name': user.name}}, 200
+        return {'status': 400, 'msg': "用户名或密码错误"}
     
     
 class Register(Resource):
