@@ -702,20 +702,40 @@ ul {
   color: #333;
 }
 
-.btn-view, .btn-evaluation{
-  background-color: #28a745;
-  color: white;
-  border: none;
-  padding: 8px 15px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 14px;
-  transition: background-color 0.3s ease;
+.resume-item {
+    display: flex;                  /* 使用 flex 布局 */
+    justify-content: flex-start;    /* 内容左对齐 */
+    align-items: center;            /* 垂直居中对齐 */
+    margin-bottom: 10px;            /* 每个 resume-item 之间的间隔 */
 }
 
-.btn-view:hover {
-  background-color: #218838;
+.resume-name {
+    flex-grow: 1;                   /* 名字部分占据剩余空间 */
 }
+
+.btn-view,
+.btn-evaluation {
+    background-color: #28a745;
+    color: white;
+    border: none;
+    padding: 8px 15px;              /* 设置按钮的内边距 */
+    width: 60px;                   /* 设置固定宽度，确保按钮对齐 */
+    height: 40px;                   /* 固定按钮的高度 */
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background-color 0.3s ease;
+}
+
+.btn-view {
+    margin-right: 10px;             /* 设置查看按钮与评估按钮之间的间隙 */
+}
+
+.btn-view:hover,
+.btn-evaluation:hover {
+    background-color: #218838;
+}
+
 
 /* 底部关闭按钮 */
 .modal-footer {
