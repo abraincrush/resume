@@ -1,0 +1,1 @@
+from .base import *  # 直接导入所有配置 
