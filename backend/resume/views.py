@@ -8,6 +8,8 @@ import PyPDF2
 import requests
 from .ai_evaluation import evaluate_resume_with_qianwen
 from .resume_extraction import extract_text_from_pdf
+from backend.models import db, Position, PositionSkill
+from backend.utils.response import success_response, error_response
 
 # 简历文件夹路径
 RESUME_FOLDER = os.path.join(os.path.dirname(__file__), 'resumes')  # 根据项目结构调整路径
@@ -78,3 +80,170 @@ class UploadResume(Resource):
 
 # 使用 Flask-RESTful Api 添加资源类路由
 resume_api.add_resource(UploadResume, '/upload-resume/')
+# 职位相关接口
+@resume_bp.route('/positions', methods=['GET'])
+@login_required
+def get_positions():
+    """获取职位列表"""
+    try:
+        positions = Position.query.all()
+        result = []
+        for position in positions:
+            skills = []
+            for skill in position.skills:
+                skills.append({
+                    'id': skill.id,
+                    'name': skill.name,
+                    'category': skill.category,
+                    'required': skill.required,
+                    'level': skill.level,
+                    'weight': skill.weight,
+                    'description': skill.description
+                })
+            
+            result.append({
+                'id': position.id,
+                'name': position.name,
+                'department': position.department,
+                'location': position.location,
+                'type': position.type,
+                'experience': position.experience,
+                'education': position.education,
+                'description': position.description,
+                'responsibilities': position.responsibilities,
+                'skills': skills,
+                'createTime': position.create_time.strftime('%Y-%m-%d %H:%M:%S')
+            })
+        return success_response(data=result)
+    except Exception as e:
+        return error_response(str(e))
+
+@resume_bp.route('/positions', methods=['POST'])
+@login_required
+def add_position():
+    """添加职位"""
+    try:
+        data = request.get_json()
+        position = Position(
+            name=data['name'],
+            department=data['department'],
+            location=data['location'],
+            type=data['type'],
+            experience=data['experience'],
+            education=data['education'],
+            description=data['description'],
+            responsibilities=data['responsibilities']
+        )
+        db.session.add(position)
+        
+        # 添加技能要求
+        for skill_data in data['skills']:
+            skill = PositionSkill(
+                position=position,
+                name=skill_data['name'],
+                category=skill_data['category'],
+                required=skill_data['required'],
+                level=skill_data['level'],
+                weight=skill_data['weight'],
+                description=skill_data['description']
+            )
+            db.session.add(skill)
+        
+        db.session.commit()
+        return success_response(message='职位添加成功')
+    except Exception as e:
+        db.session.rollback()
+        return error_response(str(e))
+
+@resume_bp.route('/positions/<int:position_id>', methods=['GET'])
+@login_required
+def get_position(position_id):
+    """获取职位详情"""
+    try:
+        position = Position.query.get_or_404(position_id)
+        skills = []
+        for skill in position.skills:
+            skills.append({
+                'id': skill.id,
+                'name': skill.name,
+                'category': skill.category,
+                'required': skill.required,
+                'level': skill.level,
+                'weight': skill.weight,
+                'description': skill.description
+            })
+        
+        result = {
+            'id': position.id,
+            'name': position.name,
+            'department': position.department,
+            'location': position.location,
+            'type': position.type,
+            'experience': position.experience,
+            'education': position.education,
+            'description': position.description,
+            'responsibilities': position.responsibilities,
+            'skills': skills,
+            'createTime': position.create_time.strftime('%Y-%m-%d %H:%M:%S')
+        }
+        return success_response(data=result)
+    except Exception as e:
+        return error_response(str(e))
+
+@resume_bp.route('/positions/<int:position_id>', methods=['PUT'])
+@login_required
+def update_position(position_id):
+    """更新职位信息"""
+    try:
+        position = Position.query.get_or_404(position_id)
+        data = request.get_json()
+        
+        # 更新基本信息
+        position.name = data['name']
+        position.department = data['department']
+        position.location = data['location']
+        position.type = data['type']
+        position.experience = data['experience']
+        position.education = data['education']
+        position.description = data['description']
+        position.responsibilities = data['responsibilities']
+        
+        # 更新技能要求
+        # 先删除原有技能
+        PositionSkill.query.filter_by(position_id=position_id).delete()
+        
+        # 添加新技能
+        for skill_data in data['skills']:
+            skill = PositionSkill(
+                position=position,
+                name=skill_data['name'],
+                category=skill_data['category'],
+                required=skill_data['required'],
+                level=skill_data['level'],
+                weight=skill_data['weight'],
+                description=skill_data['description']
+            )
+            db.session.add(skill)
+        
+        db.session.commit()
+        return success_response(message='职位更新成功')
+    except Exception as e:
+        db.session.rollback()
+        return error_response(str(e))
+
+@resume_bp.route('/positions/<int:position_id>', methods=['DELETE'])
+@login_required
+def delete_position(position_id):
+    """删除职位"""
+    try:
+        position = Position.query.get_or_404(position_id)
+        # 删除关联的技能要求
+        PositionSkill.query.filter_by(position_id=position_id).delete()
+        # 删除职位
+        db.session.delete(position)
+        db.session.commit()
+        return success_response(message='职位删除成功')
+    except Exception as e:
+        db.session.rollback()
+        return error_response(str(e))
+
