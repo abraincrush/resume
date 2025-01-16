@@ -62,7 +62,40 @@
   
           <div class="resume-list">
             <el-scrollbar>
+              <!-- 未分析简历列表 -->
+              <div v-if="pendingResumes.length" class="pending-resumes">
+                <div class="pending-header">
+                  <h3>待分析简历</h3>
+                  <el-button type="primary" size="small" @click="handleAnalyzeAll">
+                    全部分析
+                  </el-button>
+                </div>
+                <div
+                  v-for="resume in pendingResumes"
+                  :key="resume.id"
+                  class="pending-resume-item"
+                >
+                  <el-card shadow="hover">
+                    <div class="resume-card-content">
+                      <div class="resume-info">
+                        <h4>{{ resume.name }}</h4>
+                        <p class="resume-date">{{ formatDate(resume.create_time) }}</p>
+                      </div>
+                      <div class="resume-actions">
+                        <el-button type="primary" size="small" @click="handleAnalyze(resume)">
+                          分析
+                        </el-button>
+                      </div>
+                    </div>
+                  </el-card>
+                </div>
+              </div>
+
+              <!-- 已分析简历列表 -->
               <template v-if="filteredResumes.length">
+                <div class="analyzed-header" v-if="pendingResumes.length">
+                  <h3>已分析简历</h3>
+                </div>
                 <div
                   v-for="resume in filteredResumes"
                   :key="resume.id"
@@ -514,14 +547,20 @@
       v-model="showUploadDialog"
       title="上传简历"
       width="500px"
+      :close-on-click-modal="false"
+      :close-on-press-escape="false"
     >
       <el-upload
         class="upload-area"
         drag
-        action="/api/resume/upload"
+        :action="`${base.baseUrl}/resume/upload/`"
+        name="file"
         :on-success="handleUploadSuccess"
         :on-error="handleUploadError"
+        :before-upload="beforeUpload"
         accept=".pdf,.doc,.docx"
+        :show-file-list="true"
+        :limit="1"
       >
         <el-icon class="el-icon--upload"><upload-filled /></el-icon>
         <div class="el-upload__text">
@@ -529,10 +568,13 @@
         </div>
         <template #tip>
           <div class="el-upload__tip">
-            支持 PDF、Word 格式的简历文件
+            支持 PDF、Word 格式的简历文件，大小不超过 16MB
           </div>
         </template>
       </el-upload>
+      <div class="dialog-footer">
+        <el-button @click="showUploadDialog = false">取消</el-button>
+      </div>
     </el-dialog>
   
     <!-- 添加技能模板保存对话框 -->
@@ -575,6 +617,7 @@
   import { Plus, Search, UploadFilled, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled, Delete } from '@element-plus/icons-vue'
   import { formatDate } from '@/utils/format'
   import api from '@/api'
+  import base from '@/api/base'
   
   // 用户信息
   const username = ref('Admin')
@@ -695,8 +738,9 @@
   
   // 简历列表相关
   const searchQuery = ref('')
-  const resumes = ref(mockResumes) // 使用模拟数据
-  const selectedResumeId = ref(1)  // 默认选中第一个简历
+  const resumes = ref([])
+  const pendingResumes = ref([])  // 未分析的简历列表
+  const selectedResumeId = ref(null)
   const activeTab = ref('evaluation')
   const showUploadDialog = ref(false)
   
@@ -753,14 +797,34 @@
   }
   
   const handleUploadSuccess = (response) => {
-    ElMessage.success('简历上传成功')
-    showUploadDialog.value = false
-    // 刷新简历列表
-    fetchResumeList()
+    if (response.status === 200) {
+      ElMessage.success(response.message)
+      showUploadDialog.value = false
+      // 重新获取简历列表
+      fetchResumeList()
+    } else {
+      ElMessage.error(response.msg || '上传失败')
+    }
   }
   
-  const handleUploadError = () => {
-    ElMessage.error('简历上传失败')
+  const handleUploadError = (error) => {
+    console.error('上传失败:', error)
+    ElMessage.error('简历上传失败，请重试')
+  }
+  
+  const beforeUpload = (file) => {
+    const isValidType = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(file.type)
+    const isLt16M = file.size / 1024 / 1024 < 16
+
+    if (!isValidType) {
+      ElMessage.error('只能上传PDF或Word文件!')
+      return false
+    }
+    if (!isLt16M) {
+      ElMessage.error('文件大小不能超过 16MB!')
+      return false
+    }
+    return true
   }
   
   const handleReEvaluate = () => {
@@ -768,9 +832,22 @@
     // 重新评估逻辑
   }
   
-  const handleDownload = () => {
-    if (!selectedResume.value) return
-    // 下载逻辑
+  const handleDownload = async (resume) => {
+    if (!resume) return
+    try {
+      const response = await api.downloadResume(resume.id)
+      // 处理文件下载
+      const url = window.URL.createObjectURL(new Blob([response.data]))
+      const link = document.createElement('a')
+      link.href = url
+      link.setAttribute('download', resume.name)
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+    } catch (error) {
+      console.error('下载失败:', error)
+      ElMessage.error('下载失败，请重试')
+    }
   }
   
   const handleContact = () => {
@@ -781,11 +858,26 @@
   // 获取简历列表
   const fetchResumeList = async () => {
     try {
-      // API 调用逻辑
-      // const { data } = await getResumeList()
-      // resumes.value = data
+      const response = await api.getResumeList()
+      if (response.data.status === 200) {
+        // 分离已分析和未分析的简历
+        const allResumes = response.data.data
+        pendingResumes.value = allResumes.filter(resume => resume.status === 'pending')
+        resumes.value = allResumes.filter(resume => resume.status !== 'pending').map(resume => ({
+          id: resume.id,
+          name: resume.name,
+          position: '待分析',
+          createTime: resume.create_time,
+          status: resume.status,
+          file_type: resume.file_type,
+          file_size: resume.file_size
+        }))
+      } else {
+        ElMessage.error('获取简历列表失败')
+      }
     } catch (error) {
-      ElMessage.error('获取简历列表失败')
+      console.error('获取简历列表失败:', error)
+      ElMessage.error('获取简历列表失败，请重试')
     }
   }
   
@@ -1186,6 +1278,60 @@
     if (weight === 2) return 'warning'
     return 'danger'
   }
+  
+  // 上传相关数据
+  const uploadHeaders = {
+    // 如果需要token，可以在这里添加
+  }
+  
+  const uploadData = {
+    // 上传时的额外参数
+  }
+  
+  // 文件上传状态
+  const uploadStatus = ref({
+    uploading: false,
+    progress: 0
+  })
+  
+  // 分析单个简历
+  const handleAnalyze = async (resume) => {
+    try {
+      const loading = ElLoading.service({
+        text: '正在分析简历...'
+      })
+      const response = await api.evaluateResume(resume.id)
+      loading.close()
+      
+      if (response.data.status === 200) {
+        ElMessage.success('简历分析完成')
+        fetchResumeList()  // 刷新列表
+      } else {
+        ElMessage.error(response.data.msg || '分析失败')
+      }
+    } catch (error) {
+      ElMessage.error('分析失败，请重试')
+    }
+  }
+  
+  // 分析所有未处理的简历
+  const handleAnalyzeAll = async () => {
+    try {
+      const loading = ElLoading.service({
+        text: '正在分析所有简历...'
+      })
+      
+      // 串行处理所有简历
+      for (const resume of pendingResumes.value) {
+        await handleAnalyze(resume)
+      }
+      
+      loading.close()
+      ElMessage.success('所有简历分析完成')
+    } catch (error) {
+      ElMessage.error('批量分析失败，请重试')
+    }
+  }
   </script>
   
   <style scoped>
@@ -1571,6 +1717,48 @@
   .tip-icon {
     color: #909399;
     cursor: help;
+  }
+  
+  .pending-resumes {
+    margin-bottom: 20px;
+    padding: 10px;
+    background-color: #f8f9fa;
+    border-radius: 4px;
+  }
+  
+  .pending-header, .analyzed-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding: 0 10px;
+  }
+  
+  .pending-header h3, .analyzed-header h3 {
+    margin: 0;
+    font-size: 16px;
+    color: #606266;
+  }
+  
+  .pending-resume-item {
+    margin-bottom: 10px;
+  }
+  
+  .pending-resume-item .resume-card-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  .pending-resume-item .resume-info h4 {
+    margin: 0 0 5px 0;
+    font-size: 14px;
+  }
+  
+  .pending-resume-item .resume-date {
+    margin: 0;
+    font-size: 12px;
+    color: #909399;
   }
   </style>
   

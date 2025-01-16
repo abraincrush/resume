@@ -47,3 +47,12 @@ class PositionSkill(db.Model, BaseModel):
     position_id = db.Column(db.Integer, db.ForeignKey('t_positions.id'), nullable=False)
     name = db.Column(db.String(100), nullable=False)  # 技能名称
     level = db.Column(db.Integer, nullable=False)  # 1: 了解, 2: 熟练, 3: 精通
+
+class Resume(db.Model, BaseModel):
+    __tablename__ = 't_resumes'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    name = db.Column(db.String(100), nullable=False)  # 原始文件名
+    file_path = db.Column(db.String(255), nullable=False)  # 存储路径
+    file_type = db.Column(db.String(20), nullable=False)  # 文件类型
+    file_size = db.Column(db.Integer, nullable=False)  # 文件大小（字节）
+    status = db.Column(db.String(20), default='pending')  # 简历状态：pending-待分析，analyzed-已分析

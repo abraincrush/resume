@@ -8,29 +8,48 @@ import PyPDF2
 import requests
 from .ai_evaluation import evaluate_resume_with_qianwen
 from .resume_extraction import extract_text_from_pdf
-from backend.models import db, Position, PositionSkill
+from backend.models import db, Position, PositionSkill, Resume
 from backend.utils.response import success_response, error_response
 
 # 简历文件夹路径
 RESUME_FOLDER = os.path.join(os.path.dirname(__file__), 'resumes')  # 根据项目结构调整路径
+
+def allowed_file(filename):
+    """检查文件类型是否允许"""
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in {'pdf', 'doc', 'docx'}
 
 # 使用常规的路由来定义一些简单的API接口
 @resume_bp.route('/')
 def index():
     return "resume 蓝图"
 
-@resume_bp.route('/list-resumes/', methods=['GET'])
+@resume_bp.route('/list/', methods=['GET'])
 def list_resumes():
+    """获取简历列表"""
     try:
-        resume_files = os.listdir(RESUME_FOLDER)
-        resume_list = [{"name": file, "path": f"/resumes/{file}"} for file in resume_files]
-        return jsonify({'status': 200, 'resumes': resume_list})
-    except FileNotFoundError:
-        return jsonify({'status': 404, 'msg': '简历文件夹未找到'})
+        resumes = Resume.query.all()
+        result = []
+        for resume in resumes:
+            result.append({
+                'id': resume.id,
+                'name': resume.name,
+                'file_type': resume.file_type,
+                'file_size': resume.file_size,
+                'status': resume.status,
+                'create_time': resume.create_time.strftime('%Y-%m-%d %H:%M:%S')
+            })
+        return success_response(data=result)
+    except Exception as e:
+        return error_response(str(e))
 
-@resume_bp.route('/<filename>/', methods=['GET'])
-def download_resume(filename):
-    return send_from_directory(RESUME_FOLDER, filename)
+@resume_bp.route('/download/<int:resume_id>/', methods=['GET'])
+def download_resume(resume_id):
+    """下载简历"""
+    try:
+        resume = Resume.query.get_or_404(resume_id)
+        return send_from_directory(os.path.dirname(resume.file_path), os.path.basename(resume.file_path))
+    except Exception as e:
+        return error_response(str(e))
 
 # 创建一个路由来上传简历并进行评估
 @resume_bp.route('/evaluate/', methods=['POST'])
@@ -60,26 +79,55 @@ def evaluate_resume():
 
     return jsonify({'status': 200, 'evaluation': evaluation_result})
 
-
 # 使用 Flask-RESTful Resource 来处理更复杂的逻辑
 class UploadResume(Resource):
     def post(self):
         # 获取上传的文件
-        uploaded_file = request.files.get('resume')
+        uploaded_file = request.files.get('file')
         if not uploaded_file:
-            return {'status': 400, 'msg': '未上传简历文件'}
+            return error_response('未上传简历文件')
         
-        # 保存文件
-        file_path = os.path.join(RESUME_FOLDER, uploaded_file.filename)
+        if not allowed_file(uploaded_file.filename):
+            return error_response('不支持的文件类型')
+
         try:
+            # 确保上传目录存在
+            if not os.path.exists(RESUME_FOLDER):
+                os.makedirs(RESUME_FOLDER)
+
+            # 保存文件
+            file_path = os.path.join(RESUME_FOLDER, uploaded_file.filename)
             uploaded_file.save(file_path)
-            return {'status': 200, 'msg': '简历上传成功', 'file': uploaded_file.filename}
+            
+            # 创建数据库记录
+            resume = Resume(
+                name=uploaded_file.filename,
+                file_path=file_path,
+                file_type=uploaded_file.filename.rsplit('.', 1)[1].lower(),
+                file_size=os.path.getsize(file_path),
+                status='pending'
+            )
+            db.session.add(resume)
+            db.session.commit()
+
+            return success_response(
+                msg='简历上传成功',
+                data={
+                    'id': resume.id,
+                    'name': resume.name,
+                    'file_type': resume.file_type,
+                    'file_size': resume.file_size,
+                    'status': resume.status,
+                    'create_time': resume.create_time.strftime('%Y-%m-%d %H:%M:%S')
+                }
+            )
         except Exception as e:
-            return {'status': 500, 'msg': f'文件保存失败: {str(e)}'}
+            db.session.rollback()
+            return error_response(f'文件保存失败: {str(e)}')
 
 
 # 使用 Flask-RESTful Api 添加资源类路由
-resume_api.add_resource(UploadResume, '/upload-resume/')
+resume_api.add_resource(UploadResume, '/upload/')
 # 职位相关接口
 @resume_bp.route('/positions', methods=['GET'])
 @login_required

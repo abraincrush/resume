@@ -32,3 +32,13 @@ MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB
 # 确保目录存在
 os.makedirs(STATIC_FOLDER, exist_ok=True)
 os.makedirs(MEDIA_FOLDER, exist_ok=True)
+
+# 上传文件配置
+UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')
+if not os.path.exists(UPLOAD_FOLDER):
+    os.makedirs(UPLOAD_FOLDER)
+
+# 简历上传目录
+RESUME_UPLOAD_FOLDER = os.path.join(UPLOAD_FOLDER, 'resumes')
+if not os.path.exists(RESUME_UPLOAD_FOLDER):
+    os.makedirs(RESUME_UPLOAD_FOLDER)

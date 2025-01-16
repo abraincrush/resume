@@ -24,6 +24,35 @@ const api = {
   // 获取职位列表
   getPositions() {
     return axios.get(`${base.baseUrl}${base.positions}`)
+  },
+
+  /**
+   * 简历相关接口
+   */
+  // 获取简历列表
+  getResumeList() {
+    return axios.get(`${base.baseUrl}/resume/list/`)
+  },
+
+  // 上传简历
+  uploadResume(formData) {
+    return axios.post(`${base.baseUrl}/resume/upload/`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    })
+  },
+
+  // 下载简历
+  downloadResume(resumeId) {
+    return axios.get(`${base.baseUrl}/resume/download/${resumeId}/`)
+  },
+
+  // 分析简历
+  evaluateResume(resumeId) {
+    return axios.post(`${base.baseUrl}/resume/evaluate/`, {
+      resumeId: resumeId
+    })
   }
 }
 
