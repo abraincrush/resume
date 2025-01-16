@@ -46,29 +46,35 @@ instance.interceptors.request.use(
 
 instance.interceptors.response.use(
   response => {
-    if(response.status === 200){
-      if (response.data.status == 401){
-        // 未登录
-        sessionStorage.removeItem("token") 
-        router.push("/login")
-       }
+    if (response.data && response.data.status === 401) {
+      console.log("token无效，跳转到登录页")
+      sessionStorage.removeItem("token")
+      router.push("/login")
+      return Promise.reject(response)
+    }
+    
+    if (response.status === 200) {
       return Promise.resolve(response)
-     }else{
-      return Promise.reject(response);
-     }
-   },
+    } else {
+      return Promise.reject(response)
+    }
+  },
   error => {
     const { response } = error;
     if (response) {
-      // 使用 response.data 或 response.statusText
-      errorHandle(response.status, response.statusText || '请求错误');
-      return Promise.reject(response); // 返回错误响应
+      errorHandle(response.status, response.data?.msg || response.statusText || '请求错误')
+      if (response.status === 401 || (response.data && response.data.status === 401)) {
+        console.log("token无效或过期")
+        sessionStorage.removeItem("token")
+        router.push("/login")
+      }
+      return Promise.reject(response)
     } else {
-      console.log("网络请求被中断了");
-      return Promise.reject(error); // 返回错误
+      console.log("网络请求被中断了")
+      return Promise.reject(error)
     }
   }
-);
+)
 
 export default instance
 

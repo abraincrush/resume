@@ -31,6 +31,7 @@
                 v-model="selectedPosition"
                 placeholder="选择职位"
                 class="position-select"
+                clearable
                 @change="handlePositionChange"
               >
                 <el-option
@@ -41,7 +42,6 @@
                 >
                   <div class="position-option">
                     <span>{{ position.name }}</span>
-                    <el-tag size="small">{{ position.department }}</el-tag>
                   </div>
                 </el-option>
               </el-select>
@@ -355,9 +355,10 @@
       v-model="showPositionDialog"
       title="添加职位"
       width="600px"
+      destroy-on-close
     >
       <el-form
-        ref="positionForm"
+        ref="positionFormRef"
         :model="positionForm"
         :rules="positionRules"
         label-width="100px"
@@ -365,22 +366,12 @@
         <el-form-item label="职位名称" prop="name">
           <el-input v-model="positionForm.name" placeholder="请输入职位名称" />
         </el-form-item>
-        <el-form-item label="所属部门" prop="department">
-          <el-input v-model="positionForm.department" placeholder="请输入所属部门" />
-        </el-form-item>
-        <el-form-item label="工作地点" prop="location">
-          <el-input v-model="positionForm.location" placeholder="请输入工作地点" />
-        </el-form-item>
         <el-form-item label="职位类型" prop="type">
           <el-select v-model="positionForm.type" placeholder="请选择职位类型">
             <el-option label="全职" value="full-time" />
             <el-option label="兼职" value="part-time" />
             <el-option label="实习" value="intern" />
           </el-select>
-        </el-form-item>
-        <el-form-item label="经验要求" prop="experience">
-          <el-input-number v-model="positionForm.experience" :min="0" :max="20" />
-          <span class="experience-unit">年</span>
         </el-form-item>
         <el-form-item label="学历要求" prop="education">
           <el-select v-model="positionForm.education" placeholder="请选择最低学历">
@@ -428,38 +419,6 @@
                               show-text
                             />
                           </div>
-                          <div class="skill-weight">
-                            <span class="skill-label">重要程度：</span>
-                            <el-rate
-                              v-model="skill.weight"
-                              :max="3"
-                              :colors="weightColors"
-                              :texts="['一般', '重要', '必需']"
-                              show-text
-                            />
-                          </div>
-                        </div>
-                      </div>
-                      <div v-if="skill.required" class="skill-details">
-                        <el-input
-                          v-model="skill.description"
-                          type="textarea"
-                          :rows="2"
-                          placeholder="添加具体要求描述..."
-                        />
-                        <div class="skill-tips">
-                          <el-tag 
-                            :type="getWeightType(skill.weight)" 
-                            effect="light"
-                          >
-                            权重 {{ skill.weight * 33.33 }}%
-                          </el-tag>
-                          <el-tooltip 
-                            content="权重影响候选人技能匹配度的计算，权重越高的技能在评分中占比越大" 
-                            placement="top"
-                          >
-                            <el-icon class="tip-icon"><QuestionFilled /></el-icon>
-                          </el-tooltip>
                         </div>
                       </div>
                     </div>
@@ -481,38 +440,6 @@
                               show-text
                             />
                           </div>
-                          <div class="skill-weight">
-                            <span class="skill-label">重要程度：</span>
-                            <el-rate
-                              v-model="skill.weight"
-                              :max="3"
-                              :colors="weightColors"
-                              :texts="['一般', '重要', '必需']"
-                              show-text
-                            />
-                          </div>
-                        </div>
-                      </div>
-                      <div v-if="skill.required" class="skill-details">
-                        <el-input
-                          v-model="skill.description"
-                          type="textarea"
-                          :rows="2"
-                          placeholder="添加具体要求描述..."
-                        />
-                        <div class="skill-tips">
-                          <el-tag 
-                            :type="getWeightType(skill.weight)" 
-                            effect="light"
-                          >
-                            权重 {{ skill.weight * 33.33 }}%
-                          </el-tag>
-                          <el-tooltip 
-                            content="权重影响候选人技能匹配度的计算，权重越高的技能在评分中占比越大" 
-                            placement="top"
-                          >
-                            <el-icon class="tip-icon"><QuestionFilled /></el-icon>
-                          </el-tooltip>
                         </div>
                       </div>
                     </div>
@@ -534,38 +461,6 @@
                               show-text
                             />
                           </div>
-                          <div class="skill-weight">
-                            <span class="skill-label">重要程度：</span>
-                            <el-rate
-                              v-model="skill.weight"
-                              :max="3"
-                              :colors="weightColors"
-                              :texts="['一般', '重要', '必需']"
-                              show-text
-                            />
-                          </div>
-                        </div>
-                      </div>
-                      <div v-if="skill.required" class="skill-details">
-                        <el-input
-                          v-model="skill.description"
-                          type="textarea"
-                          :rows="2"
-                          placeholder="添加具体要求描述..."
-                        />
-                        <div class="skill-tips">
-                          <el-tag 
-                            :type="getWeightType(skill.weight)" 
-                            effect="light"
-                          >
-                            权重 {{ skill.weight * 33.33 }}%
-                          </el-tag>
-                          <el-tooltip 
-                            content="权重影响候选人技能匹配度的计算，权重越高的技能在评分中占比越大" 
-                            placement="top"
-                          >
-                            <el-icon class="tip-icon"><QuestionFilled /></el-icon>
-                          </el-tooltip>
                         </div>
                       </div>
                     </div>
@@ -587,12 +482,6 @@
                           <el-icon><Delete /></el-icon>
                         </el-button>
                       </div>
-                      <el-input
-                        v-model="skill.description"
-                        type="textarea"
-                        :rows="2"
-                        placeholder="添加具体要求描述..."
-                      />
                     </div>
                     <el-button type="primary" @click="addCustomSkill" plain>
                       <el-icon><Plus /></el-icon>添加自定义技能
@@ -603,20 +492,12 @@
             </div>
           </div>
         </el-form-item>
-        <el-form-item label="职位描述" prop="description">
+        <el-form-item label="职位要求" prop="description">
           <el-input
             v-model="positionForm.description"
             type="textarea"
             :rows="4"
-            placeholder="请输入职位描述"
-          />
-        </el-form-item>
-        <el-form-item label="职责要求" prop="responsibilities">
-          <el-input
-            v-model="positionForm.responsibilities"
-            type="textarea"
-            :rows="4"
-            placeholder="请输入职责要求"
+            placeholder="请输入职位要求（选填）"
           />
         </el-form-item>
       </el-form>
@@ -662,7 +543,7 @@
       append-to-body
     >
       <el-form
-        ref="templateForm"
+        ref="templateFormRef"
         :model="templateForm"
         :rules="templateRules"
         label-width="80px"
@@ -690,9 +571,10 @@
   
   <script setup>
   import { ref, computed } from 'vue'
-  import { ElMessage } from 'element-plus'
+  import { ElMessage, ElLoading } from 'element-plus'
   import { Plus, Search, UploadFilled, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled, Delete } from '@element-plus/icons-vue'
   import { formatDate } from '@/utils/format'
+  import api from '@/api'
   
   // 用户信息
   const username = ref('Admin')
@@ -942,47 +824,25 @@
   }
   
   // 职位相关数据
-  const positions = ref([
-    {
-      id: 1,
-      name: '前端开发工程师',
-      department: '技术部',
-      location: '上海',
-      type: 'full-time',
-      experience: 3,
-      education: 'bachelor',
-      skills: ['Vue.js', 'React', 'TypeScript'],
-      description: '负责公司前端项目的开发和维护',
-      responsibilities: '1. 参与产品需求分析和技术方案设计\n2. 负责前端功能开发和性能优化\n3. 参与代码评审，确保代码质量',
-    },
-    {
-      id: 2,
-      name: '全栈开发工程师',
-      department: '技术部',
-      location: '北京',
-      type: 'full-time',
-      experience: 5,
-      education: 'bachelor',
-      skills: ['Python', 'Vue.js', 'MySQL'],
-      description: '负责公司全栈项目的开发和维护',
-      responsibilities: '1. 负责后端API设计和开发\n2. 参与前端功能开发\n3. 负责数据库设计和优化',
-    }
-  ])
-  
-  const selectedPosition = ref(1)
+  const positions = ref([])  // 初始化为空数组
+  const selectedPosition = ref(null)  // 初始值改为 null
   const showPositionDialog = ref(false)
+  const positionFormRef = ref(null)  // 添加表单引用
   
   // 职位表单数据
   const positionForm = ref({
     name: '',
-    department: '',
-    location: '',
     type: 'full-time',
-    experience: 0,
     education: 'bachelor',
-    description: '',
-    responsibilities: ''
+    description: ''
   })
+  
+  // 表单验证规则
+  const positionRules = {
+    name: [{ required: true, message: '请输入职位名称', trigger: 'blur' }],
+    type: [{ required: true, message: '请选择职位类型', trigger: 'change' }],
+    education: [{ required: true, message: '请选择学历要求', trigger: 'change' }]
+  }
   
   // 常用技能列表
   const commonSkills = [
@@ -1002,20 +862,13 @@
     'Git'
   ]
   
-  // 表单验证规则
-  const positionRules = {
-    name: [{ required: true, message: '请输入职位名称', trigger: 'blur' }],
-    department: [{ required: true, message: '请输入所属部门', trigger: 'blur' }],
-    location: [{ required: true, message: '请输入工作地点', trigger: 'blur' }],
-    type: [{ required: true, message: '请选择职位类型', trigger: 'change' }],
-    education: [{ required: true, message: '请选择学历要求', trigger: 'change' }],
-    skills: [{ required: true, message: '请输入技能要求', trigger: 'change' }],
-    description: [{ required: true, message: '请输入职位描述', trigger: 'blur' }],
-    responsibilities: [{ required: true, message: '请输入职责要求', trigger: 'blur' }]
-  }
-  
   // 处理职位变更
   const handlePositionChange = (positionId) => {
+    if (!positionId) {
+      // 如果没有选中职位，显示所有简历
+      resumes.value = mockResumes
+      return
+    }
     // 根据选中的职位过滤简历列表
     const position = positions.value.find(p => p.id === positionId)
     if (position) {
@@ -1029,56 +882,132 @@
   
   // 添加新职位
   const handleAddPosition = async () => {
-    const positionFormRef = ref(null)
+    console.log('开始添加职位')
+    // 检查 token
+    const token = sessionStorage.getItem("token")
+    console.log('当前token:', token)
+    
+    if (!positionFormRef.value) {
+      console.error('表单引用不存在')
+      return
+    }
+
     try {
+      // 表单验证
       await positionFormRef.value.validate()
-      const selectedSkills = getSelectedSkills()
+      console.log('表单验证通过')
+      
+      // 获取选中的技能
+      const selectedSkills = [
+        ...frontendSkills.value.filter(s => s.required),
+        ...backendSkills.value.filter(s => s.required),
+        ...generalSkills.value.filter(s => s.required),
+        ...customSkills.value.filter(s => s.name.trim() !== '')
+      ].map(s => ({
+        name: s.name,
+        level: s.level
+      }))
+
+      console.log('选中的技能:', selectedSkills)
+
       if (selectedSkills.length === 0) {
         ElMessage.warning('请至少选择一项技能要求')
         return
       }
-  
-      const newPosition = {
-        id: positions.value.length + 1,
-        ...positionForm.value,
-        skills: selectedSkills
-      }
-      positions.value.push(newPosition)
-      ElMessage.success('职位添加成功')
-      showPositionDialog.value = false
+
+      // 显示加载状态
+      const loading = ElLoading.service({
+        lock: true,
+        text: '正在添加职位...',
+        background: 'rgba(0, 0, 0, 0.7)'
+      })
       
-      // 重置表单和技能选择
-      positionForm.value = {
-        name: '',
-        department: '',
-        location: '',
-        type: 'full-time',
-        experience: 0,
-        education: 'bachelor',
-        description: '',
-        responsibilities: ''
+      try {
+        // 准备请求数据
+        const positionData = {
+          name: positionForm.value.name,
+          type: positionForm.value.type,
+          education: positionForm.value.education,
+          description: positionForm.value.description,
+          skills: selectedSkills
+        }
+
+        console.log('提交的数据:', positionData)
+
+        // 调用API
+        const res = await api.createPosition(positionData)
+        console.log('API响应:', res)
+        
+        if (res.data.code === 200) {
+          ElMessage.success('职位添加成功')
+          // 关闭对话框
+          showPositionDialog.value = false
+          
+          // 重置表单
+          positionForm.value = {
+            name: '',
+            type: 'full-time',
+            education: 'bachelor',
+            description: ''
+          }
+          
+          // 重置技能选择
+          resetSkills()
+          
+          // 刷新职位列表
+          await fetchPositionList()
+        } else {
+          ElMessage.error(res.data.message || '添加失败')
+        }
+      } catch (error) {
+        console.error('添加职位失败:', error)
+        ElMessage.error(error.response?.data?.message || '添加失败，请重试')
+      } finally {
+        // 关闭加载提示
+        loading.close()
       }
-      selectedTemplate.value = ''
-      frontendSkills.value.forEach(skill => {
-        skill.required = false
-        skill.level = 2
-        skill.description = ''
-      })
-      backendSkills.value.forEach(skill => {
-        skill.required = false
-        skill.level = 2
-        skill.description = ''
-      })
-      generalSkills.value.forEach(skill => {
-        skill.required = false
-        skill.level = 2
-        skill.description = ''
-      })
-      customSkills.value = []
     } catch (error) {
       console.error('表单验证失败:', error)
     }
   }
+  
+  // 重置技能选择
+  const resetSkills = () => {
+    frontendSkills.value.forEach(skill => {
+      skill.required = false
+      skill.level = 2
+    })
+    backendSkills.value.forEach(skill => {
+      skill.required = false
+      skill.level = 2
+    })
+    generalSkills.value.forEach(skill => {
+      skill.required = false
+      skill.level = 2
+    })
+    customSkills.value = []
+    selectedTemplate.value = ''
+  }
+  
+  // 获取职位列表
+  const fetchPositionList = async () => {
+    try {
+      const res = await api.getPositions()
+      if (res.data.code === 200) {
+        positions.value = res.data.data
+      } else {
+        ElMessage.error(res.data.message || '获取职位列表失败')
+      }
+    } catch (error) {
+      console.error('获取职位列表失败:', error)
+      ElMessage.error('获取职位列表失败，请重试')
+    }
+  }
+  
+  // 在组件挂载时获取职位列表
+  onMounted(() => {
+    fetchPositionList()
+  })
   
   // 技能相关数据
   const activeSkillTab = ref('frontend')
@@ -1089,34 +1018,34 @@
   const weightColors = ['#909399', '#E6A23C', '#F56C6C']
   
   const frontendSkills = ref([
-    { name: 'Vue.js', required: false, level: 2, weight: 2, description: '' },
-    { name: 'React', required: false, level: 2, weight: 2, description: '' },
-    { name: 'TypeScript', required: false, level: 2, weight: 2, description: '' },
-    { name: 'CSS/SCSS', required: false, level: 2, weight: 2, description: '' },
-    { name: 'Webpack', required: false, level: 2, weight: 1, description: '' },
-    { name: '微前端', required: false, level: 2, weight: 2, description: '' },
-    { name: '前端性能优化', required: false, level: 2, weight: 2, description: '' },
-    { name: '移动端开发', required: false, level: 2, weight: 1, description: '' }
+    { name: 'Vue.js', required: false, level: 2 },
+    { name: 'React', required: false, level: 2 },
+    { name: 'TypeScript', required: false, level: 2 },
+    { name: 'CSS/SCSS', required: false, level: 2 },
+    { name: 'Webpack', required: false, level: 2 },
+    { name: '微前端', required: false, level: 2 },
+    { name: '前端性能优化', required: false, level: 2 },
+    { name: '移动端开发', required: false, level: 2 }
   ])
   
   const backendSkills = ref([
-    { name: 'Python', required: false, level: 2, weight: 2, description: '' },
-    { name: 'Java', required: false, level: 2, weight: 2, description: '' },
-    { name: 'Node.js', required: false, level: 2, weight: 2, description: '' },
-    { name: 'MySQL', required: false, level: 2, weight: 2, description: '' },
-    { name: 'Redis', required: false, level: 2, weight: 1, description: '' },
-    { name: 'MongoDB', required: false, level: 2, weight: 1, description: '' },
-    { name: '微服务', required: false, level: 2, weight: 2, description: '' },
-    { name: 'Docker', required: false, level: 2, weight: 1, description: '' }
+    { name: 'Python', required: false, level: 2 },
+    { name: 'Java', required: false, level: 2 },
+    { name: 'Node.js', required: false, level: 2 },
+    { name: 'MySQL', required: false, level: 2 },
+    { name: 'Redis', required: false, level: 2 },
+    { name: 'MongoDB', required: false, level: 2 },
+    { name: '微服务', required: false, level: 2 },
+    { name: 'Docker', required: false, level: 2 }
   ])
   
   const generalSkills = ref([
-    { name: 'Git', required: false, level: 2, weight: 1, description: '' },
-    { name: '敏捷开发', required: false, level: 2, weight: 1, description: '' },
-    { name: '代码评审', required: false, level: 2, weight: 2, description: '' },
-    { name: '技术文档', required: false, level: 2, weight: 1, description: '' },
-    { name: '问题解决', required: false, level: 2, weight: 2, description: '' },
-    { name: '团队协作', required: false, level: 2, weight: 2, description: '' }
+    { name: 'Git', required: false, level: 2 },
+    { name: '敏捷开发', required: false, level: 2 },
+    { name: '代码评审', required: false, level: 2 },
+    { name: '技术文档', required: false, level: 2 },
+    { name: '问题解决', required: false, level: 2 },
+    { name: '团队协作', required: false, level: 2 }
   ])
   
   const customSkills = ref([])
@@ -1127,9 +1056,9 @@
       name: '初级前端开发',
       description: '适用于1-3年经验的前端开发岗位',
       skills: [
-        { name: 'Vue.js', required: true, level: 2, weight: 3, description: '熟练使用Vue.js进行项目开发' },
-        { name: 'CSS/SCSS', required: true, level: 2, weight: 2, description: '掌握常见布局和响应式设计' },
-        { name: 'TypeScript', required: true, level: 1, weight: 1, description: '了解TypeScript基础语法' }
+        { name: 'Vue.js', level: 2 },
+        { name: 'CSS/SCSS', level: 2 },
+        { name: 'TypeScript', level: 1 }
       ]
     },
     {
@@ -1137,9 +1066,9 @@
       name: '高级前端开发',
       description: '适用于3年以上经验的前端开发岗位',
       skills: [
-        { name: 'Vue.js', required: true, level: 3, weight: 3, description: '精通Vue.js生态系统' },
-        { name: '前端性能优化', required: true, level: 3, weight: 3, description: '具备丰富的性能优化经验' },
-        { name: '微前端', required: true, level: 2, weight: 2, description: '熟练掌握微前端架构' }
+        { name: 'Vue.js', level: 3 },
+        { name: '前端性能优化', level: 3 },
+        { name: '微前端', level: 2 }
       ]
     }
   ])
@@ -1158,9 +1087,8 @@
   const addCustomSkill = () => {
     customSkills.value.push({
       name: '',
-      level: 2,
-      weight: 2,
-      description: ''
+      required: true,
+      level: 2
     })
   }
   
@@ -1177,17 +1105,14 @@
       frontendSkills.value.forEach(skill => {
         skill.required = false
         skill.level = 2
-        skill.description = ''
       })
       backendSkills.value.forEach(skill => {
         skill.required = false
         skill.level = 2
-        skill.description = ''
       })
       generalSkills.value.forEach(skill => {
         skill.required = false
         skill.level = 2
-        skill.description = ''
       })
       customSkills.value = []
   
@@ -1196,19 +1121,16 @@
         const allSkills = [...frontendSkills.value, ...backendSkills.value, ...generalSkills.value]
         const skill = allSkills.find(s => s.name === templateSkill.name)
         if (skill) {
-          skill.required = templateSkill.required
+          skill.required = true
           skill.level = templateSkill.level
-          skill.description = templateSkill.description
-        } else {
-          customSkills.value.push({ ...templateSkill })
         }
       })
     }
   }
   
   // 保存技能模板
+  const templateFormRef = ref(null)
   const handleSaveTemplate = async () => {
-    const templateFormRef = ref(null)
     try {
       await templateFormRef.value.validate()
       
@@ -1217,8 +1139,11 @@
         ...frontendSkills.value.filter(s => s.required),
         ...backendSkills.value.filter(s => s.required),
         ...generalSkills.value.filter(s => s.required),
-        ...customSkills.value
-      ]
+        ...customSkills.value.filter(s => s.name.trim() !== '')
+      ].map(s => ({
+        name: s.name,
+        level: s.level
+      }))
   
       const newTemplate = {
         id: skillTemplates.value.length + 1,
@@ -1247,8 +1172,11 @@
       ...frontendSkills.value.filter(s => s.required),
       ...backendSkills.value.filter(s => s.required),
       ...generalSkills.value.filter(s => s.required),
-      ...customSkills.value
-    ]
+      ...customSkills.value.filter(s => s.name.trim() !== '')
+    ].map(s => ({
+      name: s.name,
+      level: s.level
+    }))
     return selectedSkills
   }
   

@@ -13,6 +13,18 @@ const api = {
     return axios.post(`${base.baseUrl}${base.register}`, params)
   },
   
+  /**
+   * 职位相关接口
+   */
+  // 创建新职位
+  createPosition(params) {
+    return axios.post(`${base.baseUrl}${base.positions}`, params)
+  },
+
+  // 获取职位列表
+  getPositions() {
+    return axios.get(`${base.baseUrl}${base.positions}`)
+  }
 }
 
 

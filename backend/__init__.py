@@ -18,6 +18,9 @@ def create_app():
     from backend.resume import resume_bp
     app.register_blueprint(resume_bp)
 
+    from backend.position import position
+    app.register_blueprint(position)
+
     return app
 
 
