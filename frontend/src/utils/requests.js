@@ -30,7 +30,7 @@ const errorHandle = (status,info) =>{
  * 创建Axios对象
  */
 const instance = axios.create({
-  timeout:5000,
+  timeout: 300000,
 })
 
 

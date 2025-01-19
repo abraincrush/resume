@@ -53,6 +53,14 @@ const api = {
     return axios.post(`${base.baseUrl}/resume/evaluate/`, {
       resumeId: resumeId
     })
+  },
+
+  // 简历初筛
+  screenResume(resumeId, requirements) {
+    return axios.post(`${base.baseUrl}/resume/screen/`, {
+      resumeId,
+      requirements
+    })
   }
 }
 

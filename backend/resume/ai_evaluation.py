@@ -108,3 +108,122 @@ def evaluate_resume_with_qianwen(resume_text):
     )
 
     return response
+
+def screen_resume_with_qianwen(resume_text, requirements):
+    """
+    使用千问模型进行简历初筛
+    
+    Args:
+        resume_text: 简历文本内容
+        requirements: 筛选要求，包含 education, experience, customRequirements
+    
+    Returns:
+        dict: 初筛结果
+    """
+    print("=== 开始简历初筛 ===")
+    print("收到的简历文本长度:", len(resume_text) if resume_text else "空")
+    print("收到的筛选要求:", requirements)
+    
+    # 设置API密钥
+    api_key = "sk-54c8610f65fa41c4b9ffd4787455f89e"
+
+    # 构造提示词
+    prompt = f"""
+    请作为HR专家，对以下简历进行初步筛选。
+
+    【简历内容】
+    {resume_text}
+
+    【筛选要求】
+    1. 学历要求：{requirements.get('education', '不限')}
+    2. 工作经验：{requirements.get('experience', '不限')}
+    3. 其他要求：
+    {chr(10).join(requirements.get('customRequirements', []))}
+
+    【筛选规则】
+    1. 如果某项要求为"不限"，则不作为判断条件
+    2. 如果有具体要求，需要简历中明确提到相关信息
+    3. 给出整体评价，说明是否建议进入下一轮面试
+
+    请严格按照以下JSON格式回答，不要添加任何其他内容：
+    {{
+        "passed": true,
+        "education_match": true,
+        "experience_match": true,
+        "custom_requirements_match": [
+            {{
+                "requirement": "具体要求",
+                "matched": true,
+                "reason": "匹配原因"
+            }}
+        ],
+        "overall_reason": "整体评价和建议"
+    }}
+    """
+
+    print("生成的提示词:", prompt)
+
+    # 组装messages
+    messages = [
+        {
+            'role': 'system',
+            'content': '你是一个HR专家，请严格按照要求的JSON格式回答，不要添加任何其他内容。'
+        },
+        {
+            'role': 'user',
+            'content': prompt
+        }
+    ]
+
+    try:
+        print("正在调用千问API...")
+        # 调用千问Plus API
+        response = dashscope.Generation.call(
+            api_key=api_key,
+            model="qwen-plus",
+            messages=messages,
+            result_format='message',
+            temperature=0.1,
+            top_p=0.5,
+            max_tokens=1000
+        )
+        
+        print("\n=== API响应详情 ===")
+        print("状态码:", response.status_code)
+        print("完整响应:", response)
+        
+        if response.status_code == 200:
+            if hasattr(response, 'output') and response.output:
+                print("output内容:", response.output)
+                # 从choices中获取内容
+                if 'choices' in response.output and response.output['choices']:
+                    first_choice = response.output['choices'][0]
+                    if 'message' in first_choice and 'content' in first_choice['message']:
+                        try:
+                            import json
+                            content = first_choice['message']['content'].strip()
+                            result = json.loads(content)
+                            return result
+                        except json.JSONDecodeError as e:
+                            print("JSON解析失败:", e)
+                            print("原始文本:", content)
+                            return None
+                    else:
+                        print("错误: choices中缺少message或content字段")
+                else:
+                    print("错误: output中缺少choices字段或choices为空")
+            else:
+                print("错误: 响应中缺少output字段")
+            return None
+        else:
+            print("API调用失败 - 状态码:", response.status_code)
+            print("错误响应:", response)
+            return None
+            
+    except Exception as e:
+        print("\n=== API调用异常 ===")
+        print("异常类型:", type(e).__name__)
+        print("异常信息:", str(e))
+        import traceback
+        print("异常堆栈:", traceback.format_exc())
+        return None

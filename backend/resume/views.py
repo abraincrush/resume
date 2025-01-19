@@ -6,7 +6,7 @@ from backend import db
 from backend.utils.token import login_required
 import PyPDF2
 import requests
-from .ai_evaluation import evaluate_resume_with_qianwen
+from .ai_evaluation import evaluate_resume_with_qianwen, screen_resume_with_qianwen
 from .resume_extraction import extract_text_from_pdf
 from backend.models import db, Position, PositionSkill, Resume
 from backend.utils.response import success_response, error_response
@@ -293,5 +293,51 @@ def delete_position(position_id):
         return success_response(message='职位删除成功')
     except Exception as e:
         db.session.rollback()
+        return error_response(str(e))
+
+@resume_bp.route('/screen/', methods=['POST'])
+def screen_resume():
+    """初筛简历"""
+    try:
+        data = request.get_json()
+        resume_id = data.get('resumeId')
+        requirements = data.get('requirements')
+
+        if not resume_id or not requirements:
+            return error_response('缺少必要参数')
+
+        # 获取简历
+        resume = Resume.query.get_or_404(resume_id)
+        
+        # 提取简历文本
+        resume_text = extract_text_from_pdf(resume.file_path)
+        if not resume_text:
+            return error_response('简历文本提取失败')
+
+        # 调用专门的初筛函数
+        result = screen_resume_with_qianwen(resume_text, requirements)
+        
+        # 解析响应
+        if not result:
+            return error_response('模型调用失败')
+            
+        # 确保返回的是字典格式
+        if not isinstance(result, dict):
+            print("无效的响应格式:", result)
+            return error_response('无效的响应格式')
+            
+        # 构造返回数据
+        response_data = {
+            'passed': result.get('passed', False),
+            'education_match': result.get('education_match', False),
+            'experience_match': result.get('experience_match', False),
+            'custom_requirements_match': result.get('custom_requirements_match', []),
+            'overall_reason': result.get('overall_reason', '')
+        }
+            
+        return success_response(data=response_data)
+            
+    except Exception as e:
+        print('初筛过程错误:', str(e))
         return error_response(str(e))
 

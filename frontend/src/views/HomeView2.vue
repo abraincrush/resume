@@ -609,19 +609,31 @@
         </span>
       </template>
     </el-dialog>
+  
+    <!-- 添加初筛对话框组件 -->
+    <screening-dialog
+      v-model:visible="showScreeningDialog"
+      @confirm="handleScreeningConfirm"
+      @cancel="handleScreeningCancel"
+    />
   </template>
   
   <script setup>
-  import { ref, computed } from 'vue'
+  import { ref, computed, onMounted } from 'vue'
   import { ElMessage, ElLoading } from 'element-plus'
   import { Plus, Search, UploadFilled, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled, Delete } from '@element-plus/icons-vue'
   import { formatDate } from '@/utils/format'
   import api from '@/api'
   import base from '@/api/base'
+  import ScreeningDialog from '@/components/ScreeningDialog.vue'
   
   // 用户信息
   const username = ref('Admin')
   const userAvatar = ref('https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png')
+  
+  // 初筛对话框状态
+  const showScreeningDialog = ref(false)
+  const currentResumeId = ref(null)
   
   // 模拟数据
   const mockResumes = [
@@ -1296,22 +1308,43 @@
   
   // 分析单个简历
   const handleAnalyze = async (resume) => {
+    currentResumeId.value = resume.id
+    showScreeningDialog.value = true
+  }
+  
+  // 处理初筛对话框确认
+  const handleScreeningConfirm = async (requirements) => {
     try {
-      const loading = ElLoading.service({
-        text: '正在分析简历...'
-      })
-      const response = await api.evaluateResume(resume.id)
-      loading.close()
+      ElMessage.info('正在进行初筛分析...')
+      const response = await api.screenResume(currentResumeId.value, requirements)
       
       if (response.data.status === 200) {
-        ElMessage.success('简历分析完成')
-        fetchResumeList()  // 刷新列表
+        const screeningResult = response.data.data  // 直接使用返回的数据，不需要再次解析
+        if (screeningResult.passed) {
+          ElMessage.success('初筛通过，正在进行详细分析...')
+          // 继续进行详细分析
+          await evaluateResume(currentResumeId.value)
+        } else {
+          ElMessage.warning({
+            message: `初筛未通过：${screeningResult.overall_reason || '不符合要求'}`,
+            duration: 5000
+          })
+        }
       } else {
-        ElMessage.error(response.data.msg || '分析失败')
+        ElMessage.error(response.data.msg || '初筛失败')
       }
     } catch (error) {
-      ElMessage.error('分析失败，请重试')
+      console.error('初筛失败:', error)
+      const errorMsg = error.response?.data?.msg || error.message || '初筛过程出错'
+      ElMessage.error(errorMsg)
+    } finally {
+      showScreeningDialog.value = false
     }
+  }
+  
+  // 处理初筛对话框取消
+  const handleScreeningCancel = () => {
+    showScreeningDialog.value = false
   }
   
   // 分析所有未处理的简历
