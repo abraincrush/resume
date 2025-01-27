@@ -61,6 +61,14 @@ const api = {
       resumeId,
       requirements
     })
+  },
+
+  // 保存初筛结果
+  saveScreeningResult(resumeId, screeningResult) {
+    return axios.post(`${base.baseUrl}/resume/save_screening_result/`, {
+      resume_id: resumeId,
+      screening_result: screeningResult
+    })
   }
 }
 

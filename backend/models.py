@@ -55,4 +55,18 @@ class Resume(db.Model, BaseModel):
     file_path = db.Column(db.String(255), nullable=False)  # 存储路径
     file_type = db.Column(db.String(20), nullable=False)  # 文件类型
     file_size = db.Column(db.Integer, nullable=False)  # 文件大小（字节）
-    status = db.Column(db.String(20), default='pending')  # 简历状态：pending-待分析，analyzed-已分析
+    status = db.Column(db.String(20), default='pending')  # 简历状态：pending-待初筛，passed-已通过，failed-未通过
+    screening_time = db.Column(db.DateTime)  # 初筛时间
+    screening_result = db.Column(db.JSON)  # 初筛结果，包含教育背景匹配、工作经验匹配等信息
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'name': self.name,
+            'file_type': self.file_type,
+            'file_size': self.file_size,
+            'status': self.status,
+            'create_time': self.create_time.strftime('%Y-%m-%d %H:%M:%S') if self.create_time else None,
+            'screening_time': self.screening_time.strftime('%Y-%m-%d %H:%M:%S') if self.screening_time else None,
+            'screening_result': self.screening_result
+        }

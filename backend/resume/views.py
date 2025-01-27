@@ -10,6 +10,7 @@ from .ai_evaluation import evaluate_resume_with_qianwen, screen_resume_with_qian
 from .resume_extraction import extract_text_from_pdf
 from backend.models import db, Position, PositionSkill, Resume
 from backend.utils.response import success_response, error_response
+from datetime import datetime
 
 # 简历文件夹路径
 RESUME_FOLDER = os.path.join(os.path.dirname(__file__), 'resumes')  # 根据项目结构调整路径
@@ -340,4 +341,41 @@ def screen_resume():
     except Exception as e:
         print('初筛过程错误:', str(e))
         return error_response(str(e))
+
+@resume_bp.route('/save_screening_result/', methods=['POST'])
+def save_screening_result():
+    """保存初筛结果"""
+    try:
+        data = request.get_json()
+        resume_id = data.get('resume_id')
+        screening_result = data.get('screening_result')
+
+        if not resume_id or not screening_result:
+            return error_response('缺少必要参数')
+
+        # 获取简历
+        resume = Resume.query.get_or_404(resume_id)
+        
+        # 更新简历状态和初筛结果
+        resume.status = 'passed' if screening_result.get('passed') else 'failed'
+        resume.screening_time = datetime.now()
+        resume.screening_result = screening_result
+        
+        # 保存到数据库
+        db.session.commit()
+        
+        return success_response(
+            msg='初筛结果保存成功',
+            data={
+                'id': resume.id,
+                'name': resume.name,
+                'status': resume.status,
+                'screening_time': resume.screening_time.strftime('%Y-%m-%d %H:%M:%S'),
+                'screening_result': resume.screening_result
+            }
+        )
+    except Exception as e:
+        db.session.rollback()
+        print('保存初筛结果失败:', str(e))
+        return error_response(f'保存失败: {str(e)}')
 

@@ -3,6 +3,9 @@ import LoginView from '../views/LoginView.vue'
 import RegisterView from '../views/RegisterView.vue'
 import HomeView from '../views/HomeView.vue'
 import HomeView2 from '../views/HomeView2.vue'
+import ScreeningView from '../views/ScreeningView.vue'
+import EvaluationView from '../views/EvaluationView.vue'
+
 const routes = [
   {
     path: '/',
@@ -23,8 +26,18 @@ const routes = [
     path: '/home2',
     name: 'home2',
     component: HomeView2
+  },
+  {
+    path: '/screening',
+    name: 'screening',
+    component: ScreeningView
+  },
+  {
+    path: '/evaluation',
+    name: 'evaluation',
+    component: EvaluationView,
+    meta: { requiresAuth: true }
   }
-
 ]
 
 const router = createRouter({

@@ -4,6 +4,19 @@
       <el-header class="app-header">
         <div class="header-left">
           <h1 class="app-title">智能简历评估系统</h1>
+          <div class="nav-menu">
+            <el-button 
+              type="primary" 
+              plain 
+              :icon="Document"
+              @click="$router.push('/screening')"
+            >
+              简历初筛
+            </el-button>
+            <el-button type="primary" @click="$router.push('/evaluation')">
+              <el-icon><Document /></el-icon>简历评估
+            </el-button>
+          </div>
         </div>
         <div class="header-right">
           <el-dropdown @command="handleUserCommand">
@@ -45,13 +58,7 @@
                   </div>
                 </el-option>
               </el-select>
-              <el-button type="primary" @click="showPositionDialog = true">
-                <el-icon><Plus /></el-icon>添加职位
-              </el-button>
             </div>
-            <el-button type="primary" @click="showUploadDialog = true">
-              <el-icon><Plus /></el-icon>新建评估
-            </el-button>
             <el-input
               v-model="searchQuery"
               placeholder="搜索简历..."
@@ -542,41 +549,6 @@
       </template>
     </el-dialog>
   
-    <!-- 上传简历对话框 -->
-    <el-dialog
-      v-model="showUploadDialog"
-      title="上传简历"
-      width="500px"
-      :close-on-click-modal="false"
-      :close-on-press-escape="false"
-    >
-      <el-upload
-        class="upload-area"
-        drag
-        :action="`${base.baseUrl}/resume/upload/`"
-        name="file"
-        :on-success="handleUploadSuccess"
-        :on-error="handleUploadError"
-        :before-upload="beforeUpload"
-        accept=".pdf,.doc,.docx"
-        :show-file-list="true"
-        :limit="1"
-      >
-        <el-icon class="el-icon--upload"><upload-filled /></el-icon>
-        <div class="el-upload__text">
-          拖拽文件到此处或 <em>点击上传</em>
-        </div>
-        <template #tip>
-          <div class="el-upload__tip">
-            支持 PDF、Word 格式的简历文件，大小不超过 16MB
-          </div>
-        </template>
-      </el-upload>
-      <div class="dialog-footer">
-        <el-button @click="showUploadDialog = false">取消</el-button>
-      </div>
-    </el-dialog>
-  
     <!-- 添加技能模板保存对话框 -->
     <el-dialog
       v-model="showTemplateDialog"
@@ -621,7 +593,7 @@
   <script setup>
   import { ref, computed, onMounted } from 'vue'
   import { ElMessage, ElLoading } from 'element-plus'
-  import { Plus, Search, UploadFilled, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled, Delete } from '@element-plus/icons-vue'
+  import { Plus, Search, UploadFilled, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled, Delete, Document } from '@element-plus/icons-vue'
   import { formatDate } from '@/utils/format'
   import api from '@/api'
   import base from '@/api/base'
@@ -754,7 +726,6 @@
   const pendingResumes = ref([])  // 未分析的简历列表
   const selectedResumeId = ref(null)
   const activeTab = ref('evaluation')
-  const showUploadDialog = ref(false)
   
   // 计算属性
   const filteredResumes = computed(() => {
@@ -806,37 +777,6 @@
   
   const handleResumeSelect = (resume) => {
     selectedResumeId.value = resume.id
-  }
-  
-  const handleUploadSuccess = (response) => {
-    if (response.status === 200) {
-      ElMessage.success(response.message)
-      showUploadDialog.value = false
-      // 重新获取简历列表
-      fetchResumeList()
-    } else {
-      ElMessage.error(response.msg || '上传失败')
-    }
-  }
-  
-  const handleUploadError = (error) => {
-    console.error('上传失败:', error)
-    ElMessage.error('简历上传失败，请重试')
-  }
-  
-  const beforeUpload = (file) => {
-    const isValidType = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(file.type)
-    const isLt16M = file.size / 1024 / 1024 < 16
-
-    if (!isValidType) {
-      ElMessage.error('只能上传PDF或Word文件!')
-      return false
-    }
-    if (!isLt16M) {
-      ElMessage.error('文件大小不能超过 16MB!')
-      return false
-    }
-    return true
   }
   
   const handleReEvaluate = () => {
@@ -1290,21 +1230,6 @@
     if (weight === 2) return 'warning'
     return 'danger'
   }
-  
-  // 上传相关数据
-  const uploadHeaders = {
-    // 如果需要token，可以在这里添加
-  }
-  
-  const uploadData = {
-    // 上传时的额外参数
-  }
-  
-  // 文件上传状态
-  const uploadStatus = ref({
-    uploading: false,
-    progress: 0
-  })
   
   // 分析单个简历
   const handleAnalyze = async (resume) => {
@@ -1792,6 +1717,16 @@
     margin: 0;
     font-size: 12px;
     color: #909399;
+  }
+  
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  
+  .nav-menu {
+    margin-left: 20px;
   }
   </style>
   
