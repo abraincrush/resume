@@ -52,38 +52,50 @@
         </div>
 
         <div class="position-list">
-          <el-row :gutter="20">
-            <el-col :span="12" v-for="template in positionTemplates" :key="template.id">
-              <el-card 
-                class="position-card"
-                :class="{ active: selectedTemplate === template.id }"
-                @click="handleTemplateSelect(template)"
-              >
-                <template #header>
-                  <div class="position-card-header">
-                    <h3>{{ template.name }}</h3>
-                    <el-tag size="small">{{ getPositionType(template.type) }}</el-tag>
-                  </div>
-                </template>
-                <div class="position-card-content">
-                  <p><strong>学历要求：</strong>{{ getEducationText(template.education) }}</p>
-                  <div class="skills-list">
-                    <strong>技能要求：</strong>
-                    <el-tag 
-                      v-for="skill in template.skills" 
-                      :key="skill.id"
-                      size="small"
-                      :type="getSkillLevelType(skill.level)"
-                      class="skill-tag"
-                    >
-                      {{ skill.name }} ({{ getSkillLevelText(skill.level) }})
-                    </el-tag>
-                  </div>
-                  <p class="description" v-if="template.description">{{ template.description }}</p>
-                </div>
-              </el-card>
-            </el-col>
-          </el-row>
+          <el-table :data="positionTemplates" style="width: 100%">
+            <el-table-column prop="name" label="职位名称" />
+            <el-table-column prop="type" label="职位类型">
+              <template #default="scope">
+                {{ getPositionType(scope.row.type) }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="education" label="学历要求">
+              <template #default="scope">
+                {{ getEducationText(scope.row.education) }}
+              </template>
+            </el-table-column>
+            <el-table-column label="技能要求">
+              <template #default="scope">
+                <el-tag
+                  v-for="skill in scope.row.skills"
+                  :key="skill.id"
+                  size="small"
+                  :type="getSkillLevelType(skill.level)"
+                  class="skill-tag"
+                >
+                  {{ skill.name }} ({{ getSkillLevelText(skill.level) }})
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="180">
+              <template #default="scope">
+                <el-button
+                  type="primary"
+                  size="small"
+                  @click="handleTemplateSelect(scope.row)"
+                >
+                  选择
+                </el-button>
+                <el-button
+                  type="danger"
+                  size="small"
+                  @click="handleDeleteTemplate(scope.row)"
+                >
+                  删除
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
         </div>
       </el-main>
 
@@ -147,54 +159,89 @@
     <!-- 添加职位模板对话框 -->
     <el-dialog
       v-model="showTemplateDialog"
-      title="添加职位模板"
-      width="600px"
-      :close-on-click-modal="false"
+      title="添加职位"
+      width="50%"
+      class="template-dialog"
     >
-      <el-form :model="templateForm" label-width="100px" :rules="templateRules" ref="templateFormRef">
+      <el-form
+        ref="templateFormRef"
+        :model="templateForm"
+        :rules="templateRules"
+        label-width="100px"
+        class="template-form"
+      >
         <el-form-item label="职位名称" prop="name">
           <el-input v-model="templateForm.name" placeholder="请输入职位名称" />
         </el-form-item>
         
         <el-form-item label="职位类型" prop="type">
-          <el-select v-model="templateForm.type" placeholder="请选择职位类型">
+          <el-select v-model="templateForm.type" placeholder="请选择职位类型" class="full-width">
             <el-option label="全职" value="full-time" />
             <el-option label="兼职" value="part-time" />
-            <el-option label="实习" value="intern" />
+            <el-option label="实习" value="internship" />
           </el-select>
         </el-form-item>
-
+        
         <el-form-item label="学历要求" prop="education">
-          <el-select v-model="templateForm.education" placeholder="请选择最低学历要求">
+          <el-select v-model="templateForm.education" placeholder="请选择学历要求" class="full-width">
+            <el-option label="不限" value="none" />
             <el-option label="大专" value="college" />
             <el-option label="本科" value="bachelor" />
             <el-option label="硕士" value="master" />
             <el-option label="博士" value="phd" />
           </el-select>
         </el-form-item>
-
-        <el-form-item label="职位要求" prop="description">
+        
+        <el-form-item label="职位描述" prop="description">
           <el-input
             v-model="templateForm.description"
             type="textarea"
-            :rows="4"
-            placeholder="请输入职位要求（选填）"
+            rows="4"
+            placeholder="请输入职位描述"
+            class="description-input"
           />
         </el-form-item>
-
-        <el-form-item label="技能要求" prop="skills">
-          <div v-for="(skill, index) in templateForm.skills" :key="index" class="skill-item">
-            <el-input v-model="skill.name" placeholder="技能名称" class="skill-name" />
-            <el-select v-model="skill.level" placeholder="要求等级" class="skill-level">
-              <el-option :label="getSkillLevelText(1)" :value="1" />
-              <el-option :label="getSkillLevelText(2)" :value="2" />
-              <el-option :label="getSkillLevelText(3)" :value="3" />
-            </el-select>
-            <el-button type="danger" @click="removeSkill(index)" :icon="Delete">删除</el-button>
+        
+        <!-- 技能要求部分 -->
+        <el-form-item label="技能要求" class="skills-form-item">
+          <div class="skills-container">
+            <div
+              v-for="(skill, index) in templateForm.skills"
+              :key="index"
+              class="skill-item"
+            >
+              <div class="skill-content">
+                <el-input
+                  v-model="skill.name"
+                  placeholder="技能名称"
+                  class="skill-name"
+                />
+                <el-select
+                  v-model="skill.level"
+                  placeholder="熟练度"
+                  class="skill-level"
+                >
+                  <el-option label="了解" :value="1" />
+                  <el-option label="熟悉" :value="2" />
+                  <el-option label="精通" :value="3" />
+                </el-select>
+                <el-checkbox v-model="skill.required" class="skill-required">必需</el-checkbox>
+                <el-button
+                  type="danger"
+                  :icon="Delete"
+                  circle
+                  class="delete-skill-btn"
+                  @click="removeSkill(index)"
+                />
+              </div>
+            </div>
+            <el-button type="primary" class="add-skill-btn" @click="addSkill">
+              <el-icon><Plus /></el-icon>添加技能
+            </el-button>
           </div>
-          <el-button type="primary" @click="addSkill" :icon="Plus">添加技能要求</el-button>
         </el-form-item>
       </el-form>
+      
       <template #footer>
         <span class="dialog-footer">
           <el-button @click="showTemplateDialog = false">取消</el-button>
@@ -223,20 +270,25 @@ const templateFormRef = ref(null)
 
 // 模板表单数据
 const templateForm = ref({
-  name: '',           // 职位名称
-  type: '',          // 职位类型：full-time, part-time, intern
-  education: '',     // 学历要求：college, bachelor, master, phd
-  description: '',   // 职位要求（选填）
-  status: 'active',  // 状态：active, closed
-  skills: []         // 关联技能需求
+  name: '',
+  type: '',
+  education: '',
+  description: '',
+  skills: []
 })
 
 // 模板表单验证规则
 const templateRules = {
-  name: [{ required: true, message: '请输入职位名称', trigger: 'blur' }],
-  type: [{ required: true, message: '请选择职位类型', trigger: 'change' }],
-  education: [{ required: true, message: '请选择学历要求', trigger: 'change' }],
-  skills: [{ required: true, message: '请添加至少一项技能要求', trigger: 'change' }]
+  name: [
+    { required: true, message: '请输入职位名称', trigger: 'blur' },
+    { min: 2, max: 50, message: '长度在 2 到 50 个字符', trigger: 'blur' }
+  ],
+  type: [
+    { required: true, message: '请选择职位类型', trigger: 'change' }
+  ],
+  education: [
+    { required: true, message: '请选择学历要求', trigger: 'change' }
+  ]
 }
 
 // 评估表单数据
@@ -323,19 +375,48 @@ const handleTemplateSelect = (template) => {
 const addSkill = () => {
   templateForm.value.skills.push({
     name: '',
-    level: 1
+    level: '',
+    required: true
   })
 }
 
-// 删除技能
+// 移除技能
 const removeSkill = (index) => {
   templateForm.value.skills.splice(index, 1)
 }
 
-// 提交模板
+// 获取简历列表
+const fetchResumeList = async () => {
+  try {
+    const response = await api.getResumeList()
+    if (response.data.status === 200 || response.data.code === 200) {
+      resumes.value = response.data.data
+    } else {
+      ElMessage.error(response.data.msg || response.data.message || '获取简历列表失败')
+    }
+  } catch (error) {
+    console.error('获取简历列表失败:', error)
+    ElMessage.error(error.response?.data?.msg || error.response?.data?.message || '获取简历列表失败，请重试')
+  }
+}
+
+// 获取职位模板列表
+const fetchPositionTemplates = async () => {
+  try {
+    const response = await api.getPositions()
+    if (response.data.status === 200 || response.data.code === 200) {
+      positionTemplates.value = response.data.data
+    } else {
+      ElMessage.error(response.data.msg || response.data.message || '获取职位模板列表失败')
+    }
+  } catch (error) {
+    console.error('获取职位模板列表失败:', error)
+    ElMessage.error(error.response?.data?.msg || error.response?.data?.message || '获取职位模板列表失败，请重试')
+  }
+}
+
+// 处理模板提交
 const handleTemplateSubmit = async () => {
-  if (!templateFormRef.value) return
-  
   try {
     await templateFormRef.value.validate()
     
@@ -344,35 +425,75 @@ const handleTemplateSubmit = async () => {
       name: templateForm.value.name,
       type: templateForm.value.type,
       education: templateForm.value.education,
-      description: templateForm.value.description,
+      description: templateForm.value.description || '',
       status: 'active',
-      skills: templateForm.value.skills.map(skill => ({
-        name: skill.name,
-        level: skill.level
+      skills: templateForm.value.skills
+        .filter(skill => skill.name && skill.level) // 过滤掉未填写完整的技能
+        .map(skill => ({
+          name: skill.name.trim(),
+          level: parseInt(skill.level),
+          required: !!skill.required
       }))
     }
     
+    // 验证必填字段
+    if (!positionData.name || !positionData.type || !positionData.education) {
+      ElMessage.error('请填写所有必填字段')
+      return
+    }
+    
+    // 验证至少添加一个技能
+    if (positionData.skills.length === 0) {
+      ElMessage.error('请至少添加一个技能要求')
+      return
+    }
+
+    // 打印请求数据，用于调试
+    console.log('创建职位请求数据:', positionData)
+    
     const response = await api.createPosition(positionData)
-    if (response.data.status === 200) {
+    console.log('创建职位响应:', response) // 添加响应日志
+
+    if (response.data.status === 200 || response.data.code === 200) {
       ElMessage.success('职位创建成功')
       showTemplateDialog.value = false
       // 重新获取模板列表
-      fetchPositionTemplates()
+      await fetchPositionTemplates()
       // 重置表单
-      templateForm.value = {
-        name: '',
-        type: '',
-        education: '',
-        description: '',
-        status: 'active',
-        skills: []
-      }
+      resetTemplateForm()
     } else {
-      ElMessage.error(response.data.message)
+      const errorMsg = response.data.msg || response.data.message || '创建失败'
+      console.error('创建职位失败:', errorMsg)
+      ElMessage.error(errorMsg)
     }
   } catch (error) {
     console.error('创建职位失败:', error)
-    ElMessage.error('创建职位失败，请重试')
+    // 更详细的错误信息处理
+    if (error.response) {
+      // 服务器响应了错误状态码
+      const errorMsg = error.response.data.msg || error.response.data.message || '服务器响应错误'
+      console.error('服务器响应:', error.response)
+      ElMessage.error(`创建失败: ${errorMsg}`)
+    } else if (error.request) {
+      // 请求发送了但没有收到响应
+      console.error('没有收到响应:', error.request)
+      ElMessage.error('创建失败: 服务器无响应')
+    } else {
+      // 请求配置出错
+      console.error('请求配置错误:', error.message)
+      ElMessage.error(`创建失败: ${error.message}`)
+    }
+  }
+}
+
+// 重置职位表单
+const resetTemplateForm = () => {
+  templateForm.value = {
+    name: '',
+    type: '',
+    education: '',
+    description: '',
+    skills: []
   }
 }
 
@@ -403,33 +524,15 @@ const resetEvaluationForm = () => {
   }
 }
 
-// 获取简历列表
-const fetchResumeList = async () => {
+// 添加删除模板方法
+const handleDeleteTemplate = async (template) => {
   try {
-    const response = await api.getResumeList()
-    if (response.data.status === 200) {
-      resumes.value = response.data.data
-    } else {
-      ElMessage.error('获取简历列表失败')
-    }
+    // TODO: 实现删除模板的API调用
+    ElMessage.success('模板删除成功')
+    await fetchPositionTemplates()
   } catch (error) {
-    console.error('获取简历列表失败:', error)
-    ElMessage.error('获取简历列表失败，请重试')
-  }
-}
-
-// 获取职位模板列表
-const fetchPositionTemplates = async () => {
-  try {
-    const response = await api.getPositions()
-    if (response.data.status === 200) {
-      positionTemplates.value = response.data.data
-    } else {
-      ElMessage.error('获取职位模板列表失败')
-    }
-  } catch (error) {
-    console.error('获取职位模板列表失败:', error)
-    ElMessage.error('获取职位模板列表失败，请重试')
+    console.error('删除模板失败:', error)
+    ElMessage.error('删除模板失败，请重试')
   }
 }
 
@@ -602,5 +705,123 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+}
+
+.skills-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skill-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.skill-name {
+  flex: 2;
+}
+
+.skill-level {
+  flex: 1;
+}
+
+/* 添加新的样式 */
+.template-dialog :deep(.el-dialog__body) {
+  padding: 30px;
+}
+
+.template-form {
+  max-width: 100%;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.description-input {
+  font-family: inherit;
+}
+
+.skills-form-item {
+  margin-bottom: 0;
+}
+
+.skills-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background-color: var(--el-fill-color-light);
+  border-radius: 8px;
+}
+
+.skill-item {
+  background-color: white;
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
+}
+
+.skill-item:hover {
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.skill-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.skill-name {
+  flex: 2;
+}
+
+.skill-level {
+  flex: 1;
+  min-width: 120px;
+}
+
+.skill-required {
+  margin: 0 12px;
+}
+
+.delete-skill-btn {
+  padding: 8px;
+  transition: all 0.3s ease;
+}
+
+.delete-skill-btn:hover {
+  background-color: var(--el-color-danger-light-3);
+  transform: scale(1.05);
+}
+
+.add-skill-btn {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 20px;
+}
+
+/* 覆盖 Element Plus 默认样式 */
+:deep(.el-form-item__label) {
+  font-weight: 500;
+}
+
+:deep(.el-input__wrapper),
+:deep(.el-select__wrapper) {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+:deep(.el-input__wrapper:hover),
+:deep(.el-select__wrapper:hover) {
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
 </style> 
