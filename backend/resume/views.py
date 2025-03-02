@@ -6,7 +6,7 @@ from backend import db
 from backend.utils.token import login_required
 import PyPDF2
 import requests
-from .ai_evaluation import evaluate_resume_with_qianwen, screen_resume_with_qianwen
+from .ai_evaluation import evaluate_resume_with_qianwen, screen_resume_with_qianwen, evaluate_resume_with_position
 from .resume_extraction import extract_text_from_pdf
 from backend.models import db, Position, PositionSkill, Resume
 from backend.utils.response import success_response, error_response
@@ -378,4 +378,94 @@ def save_screening_result():
         db.session.rollback()
         print('保存初筛结果失败:', str(e))
         return error_response(f'保存失败: {str(e)}')
+
+@resume_bp.route('/evaluate_with_position/', methods=['POST'])
+def evaluate_with_position():
+    """根据职位模板评估简历"""
+    try:
+        data = request.get_json()
+        resume_id = data.get('resumeId')
+        position_id = data.get('positionId')
+
+        print(f"收到评估请求: resumeId={resume_id}, positionId={position_id}")
+
+        if not resume_id or not position_id:
+            return error_response('缺少必要参数')
+
+        # 获取简历
+        resume = Resume.query.get_or_404(resume_id)
+        print(f"找到简历: {resume.name}")
+        
+        # 获取职位模板
+        position = Position.query.get_or_404(position_id)
+        print(f"找到职位模板: {position.name}")
+        
+        # 提取简历文本
+        print(f"开始提取简历文本，文件路径: {resume.file_path}")
+        resume_text = extract_text_from_pdf(resume.file_path)
+        if not resume_text:
+            print("简历文本提取失败")
+            return error_response('简历文本提取失败')
+            
+        print(f"简历文本提取成功，长度: {len(resume_text)}")
+            
+        # 构建职位信息
+        position_data = {
+            'id': position.id,
+            'name': position.name,
+            'type': position.type,
+            'education': position.education,
+            'description': position.description,
+            'skills': []
+        }
+        
+        # 获取职位技能要求
+        for skill in position.skills:
+            position_data['skills'].append({
+                'id': skill.id,
+                'name': skill.name,
+                'level': skill.level,
+                'required': True  # 默认所有技能都是必需的
+            })
+
+        print(f"职位信息构建完成，包含 {len(position_data['skills'])} 项技能要求")
+
+        # 调用评估函数
+        print("开始调用AI评估函数...")
+        result = evaluate_resume_with_position(resume_text, position_data)
+        
+        # 解析响应
+        if not result:
+            print("模型调用失败，返回为空")
+            return error_response('模型调用失败，请稍后重试')
+            
+        # 确保返回的是字典格式
+        if not isinstance(result, dict):
+            print(f"无效的响应格式: {type(result)}")
+            return error_response('无效的响应格式')
+            
+        print("评估成功，构建响应数据")
+        
+        # 构造返回数据
+        response_data = {
+            'resume': {
+                'id': resume.id,
+                'name': resume.name
+            },
+            'position': {
+                'id': position.id,
+                'name': position.name
+            },
+            'evaluation_result': result,
+            'evaluation_time': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        }
+            
+        return success_response(data=response_data)
+            
+    except Exception as e:
+        import traceback
+        error_trace = traceback.format_exc()
+        print('评估过程错误:', str(e))
+        print('错误堆栈:', error_trace)
+        return error_response(f'评估失败: {str(e)}')
 

@@ -69,6 +69,14 @@ const api = {
       resume_id: resumeId,
       screening_result: screeningResult
     })
+  },
+
+  // 根据职位模板评估简历
+  evaluateResumeWithPosition(resumeId, positionId) {
+    return axios.post(`${base.baseUrl}/resume/evaluate_with_position/`, {
+      resumeId,
+      positionId
+    })
   }
 }
 

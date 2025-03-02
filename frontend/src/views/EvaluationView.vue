@@ -7,10 +7,22 @@
       </div>
     </el-header>
 
+    <!-- 步骤指引 -->
+    <div class="steps-guide">
+      <el-steps :active="currentStep" finish-status="success" simple>
+        <el-step title="选择简历" />
+        <el-step title="选择职位模板" />
+        <el-step title="查看评估结果" />
+      </el-steps>
+    </div>
+
     <el-container class="main-container">
       <!-- 左侧简历列表 -->
       <el-aside width="280px" class="evaluation-aside">
         <div class="aside-header">
+          <h3 class="section-title">
+            <span class="step-number">1</span> 选择初筛通过的简历
+          </h3>
           <el-input
             v-model="searchQuery"
             placeholder="搜索简历..."
@@ -20,7 +32,7 @@
         </div>
 
         <div class="resume-list">
-          <el-scrollbar>
+          <el-scrollbar :view-style="{ height: '100%' }">
             <div
               v-for="resume in filteredResumes"
               :key="resume.id"
@@ -38,122 +50,263 @@
                 </div>
               </el-card>
             </div>
+            <div v-if="filteredResumes.length === 0" class="empty-list">
+              <el-empty description="暂无初筛通过的简历" />
+            </div>
           </el-scrollbar>
         </div>
       </el-aside>
 
-      <!-- 中间职位模板区域 -->
-      <el-main class="position-main">
-        <div class="position-header">
-          <h2>职位模板</h2>
-          <el-button type="primary" @click="showTemplateDialog = true">
-            <el-icon><Plus /></el-icon>添加模板
-          </el-button>
-        </div>
+      <!-- 主内容区域 -->
+      <el-main class="app-main">
+        <template v-if="selectedResumeId">
+          <div class="main-content">
+            <el-tabs v-model="activeTab" v-if="selectedResumeId" @tab-change="handleTabChange">
+              <!-- 职位模板选择标签页 -->
+              <el-tab-pane label="选择职位模板" name="template">
+                <div class="position-header">
+                  <h3 class="section-title">
+                    <span class="step-number">2</span> 选择职位模板
+                  </h3>
+                  <el-button type="primary" @click="showTemplateDialog = true">
+                    <el-icon><Plus /></el-icon>添加模板
+                  </el-button>
+                </div>
 
-        <div class="position-list">
-          <el-table :data="positionTemplates" style="width: 100%">
-            <el-table-column prop="name" label="职位名称" />
-            <el-table-column prop="type" label="职位类型">
-              <template #default="scope">
-                {{ getPositionType(scope.row.type) }}
-              </template>
-            </el-table-column>
-            <el-table-column prop="education" label="学历要求">
-              <template #default="scope">
-                {{ getEducationText(scope.row.education) }}
-              </template>
-            </el-table-column>
-            <el-table-column label="技能要求">
-              <template #default="scope">
-                <el-tag
-                  v-for="skill in scope.row.skills"
-                  :key="skill.id"
-                  size="small"
-                  :type="getSkillLevelType(skill.level)"
-                  class="skill-tag"
-                >
-                  {{ skill.name }} ({{ getSkillLevelText(skill.level) }})
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="180">
-              <template #default="scope">
-                <el-button
-                  type="primary"
-                  size="small"
-                  @click="handleTemplateSelect(scope.row)"
-                >
-                  选择
-                </el-button>
-                <el-button
-                  type="danger"
-                  size="small"
-                  @click="handleDeleteTemplate(scope.row)"
-                >
-                  删除
-                </el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+                <div class="position-list">
+                  <el-table 
+                    :data="positionTemplates" 
+                    style="width: 100%"
+                    highlight-current-row
+                    @row-click="handleTemplateRowClick"
+                    :row-class-name="getRowClassName"
+                  >
+                    <el-table-column prop="name" label="职位名称" />
+                    <el-table-column prop="type" label="职位类型">
+                      <template #default="scope">
+                        {{ getPositionType(scope.row.type) }}
+                      </template>
+                    </el-table-column>
+                    <el-table-column prop="education" label="学历要求">
+                      <template #default="scope">
+                        {{ getEducationText(scope.row.education) }}
+                      </template>
+                    </el-table-column>
+                    <el-table-column label="技能要求">
+                      <template #default="scope">
+                        <el-tag
+                          v-for="skill in scope.row.skills"
+                          :key="skill.id"
+                          size="small"
+                          :type="getSkillLevelType(skill.level)"
+                          class="skill-tag"
+                        >
+                          {{ skill.name }} ({{ getSkillLevelText(skill.level) }})
+                        </el-tag>
+                      </template>
+                    </el-table-column>
+                    <el-table-column label="操作" width="180">
+                      <template #default="scope">
+                        <el-button
+                          type="primary"
+                          size="small"
+                          @click.stop="handleTemplateSelect(scope.row)"
+                        >
+                          选择
+                        </el-button>
+                        <el-button
+                          type="danger"
+                          size="small"
+                          @click.stop="handleDeleteTemplate(scope.row)"
+                        >
+                          删除
+                        </el-button>
+                      </template>
+                    </el-table-column>
+                  </el-table>
+                </div>
+
+                <div class="action-hint" v-if="selectedTemplate">
+                  <el-alert
+                    title="已选择职位模板，请点击「开始评估」按钮"
+                    type="success"
+                    :closable="false"
+                    show-icon
+                  />
+                  <el-button 
+                    type="primary" 
+                    size="large"
+                    @click="handleStartEvaluation" 
+                    :loading="evaluationLoading"
+                    class="start-evaluation-btn"
+                  >
+                    开始评估
+                  </el-button>
+                </div>
+              </el-tab-pane>
+
+              <!-- 评估结果标签页 -->
+              <el-tab-pane label="评估结果" name="evaluation" v-if="showEvaluationTab">
+                <div class="evaluation-content">
+                  <div class="evaluation-header">
+                    <h2>{{ getSelectedResumeName() }} - 评估报告</h2>
+                    <div class="header-actions">
+                      <el-button type="success">
+                        <el-icon><Download /></el-icon>导出报告
+                      </el-button>
+                      <el-button type="primary" @click="resetEvaluation">
+                        <el-icon><RefreshRight /></el-icon>重新评估
+                      </el-button>
+                    </div>
+                  </div>
+
+                  <!-- 评分和匹配度 -->
+                  <el-row :gutter="20">
+                    <el-col :span="12">
+                      <el-card class="score-card">
+                        <template #header>
+                          <div class="card-header">
+                            <span>总体匹配度</span>
+                            <el-tooltip content="基于简历完整度、技能匹配度、工作经验等多维度评分">
+                              <el-icon><QuestionFilled /></el-icon>
+                            </el-tooltip>
+                          </div>
+                        </template>
+                        <div class="score-content">
+                          <el-progress
+                            type="dashboard"
+                            :percentage="evaluationResult?.overall_match_score || 0"
+                            :color="getMatchScoreColor(evaluationResult?.overall_match_score || 0)"
+                          />
+                          <div class="score-detail">
+                            {{ evaluationResult?.overall_match_score || 0 }}%
+                            <el-tag :type="getScoreType(evaluationResult?.overall_match_score || 0)" class="score-tag">
+                              {{ getMatchScoreLabel(evaluationResult?.overall_match_score || 0) }}
+                            </el-tag>
+                          </div>
+                        </div>
+                      </el-card>
+                    </el-col>
+
+                    <el-col :span="12">
+                      <el-card class="education-card">
+                        <template #header>
+                          <div class="card-header">
+                            <span>教育背景评估</span>
+                          </div>
+                        </template>
+                        <div class="education-content">
+                          <div class="education-match">
+                            <h4>学历要求匹配</h4>
+                            <el-tag 
+                              :type="evaluationResult?.education_match?.matched ? 'success' : 'danger'"
+                              size="large"
+                            >
+                              {{ evaluationResult?.education_match?.matched ? '符合要求' : '不符合要求' }}
+                            </el-tag>
+                            <div class="match-comments">
+                              {{ evaluationResult?.education_match?.comments || '' }}
+                            </div>
+                          </div>
+                        </div>
+                      </el-card>
+                    </el-col>
+                  </el-row>
+
+                  <!-- 技能评估 -->
+                  <el-card class="skills-card">
+                    <template #header>
+                      <div class="card-header">
+                        <span>技能评估</span>
+                      </div>
+                    </template>
+                    <div class="skills-content">
+                      <div v-for="(skill, index) in evaluationResult?.skills_evaluation || []" 
+                           :key="index" 
+                           class="skill-item">
+                        <div class="skill-header">
+                          <span class="skill-name">{{ skill.skill_name }}</span>
+                          <el-rate 
+                            v-model="skill.score" 
+                            disabled 
+                            show-score
+                            :max="5"
+                          />
+                        </div>
+                        <div class="skill-detail">
+                          <p><strong>期望水平：</strong>{{ skill.expected_level }}</p>
+                          <p><strong>实际水平：</strong>{{ skill.actual_level }}</p>
+                          <p class="skill-comments"><strong>评价：</strong>{{ skill.comments }}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </el-card>
+
+                  <!-- AI 评估建议 -->
+                  <el-card class="suggestion-card">
+                    <template #header>
+                      <div class="card-header">
+                        <span>AI 评估建议</span>
+                        <el-tag type="info" effect="plain">基于大模型分析</el-tag>
+                      </div>
+                    </template>
+                    <div class="suggestion-content">
+                      <div class="strength-weakness">
+                        <div class="strengths">
+                          <h4>
+                            <el-icon><CircleCheckFilled /></el-icon>
+                            优势亮点
+                          </h4>
+                          <ul>
+                            <li v-for="(strength, index) in evaluationResult?.strengths || []"
+                                :key="index">
+                              {{ strength }}
+                            </li>
+                          </ul>
+                        </div>
+                        <div class="weaknesses">
+                          <h4>
+                            <el-icon><WarningFilled /></el-icon>
+                            需要改进
+                          </h4>
+                          <ul>
+                            <li v-for="(weakness, index) in evaluationResult?.weaknesses || []"
+                                :key="index">
+                              {{ weakness }}
+                            </li>
+                          </ul>
+                        </div>
+                      </div>
+                      <div class="overall-comments">
+                        <h4>整体评价</h4>
+                        <p>{{ evaluationResult?.overall_comments || '' }}</p>
+                      </div>
+                      <div class="interview-suggestions">
+                        <h4>面试建议</h4>
+                        <ul>
+                          <li v-for="(suggestion, index) in evaluationResult?.interview_suggestions || []"
+                              :key="index">
+                            {{ suggestion }}
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+                  </el-card>
+                </div>
+              </el-tab-pane>
+            </el-tabs>
+          </div>
+        </template>
+
+        <!-- 未选择简历时的提示 -->
+        <div v-else class="empty-evaluation">
+          <el-empty description="请先选择一份初筛通过的简历">
+            <template #image>
+              <el-icon class="empty-icon"><Document /></el-icon>
+            </template>
+          </el-empty>
         </div>
       </el-main>
-
-      <!-- 右侧评估区域 -->
-      <el-aside width="400px" class="evaluation-form-aside" v-if="selectedResumeId && selectedTemplate">
-        <div class="evaluation-form-header">
-          <h2>评估表单</h2>
-        </div>
-        <div class="evaluation-form-content">
-          <el-form :model="evaluationForm" label-width="100px">
-            <div class="skills-evaluation">
-              <h3>技能评估</h3>
-              <el-form-item 
-                v-for="skill in getTemplateSkills(selectedTemplate)"
-                :key="skill.id"
-                :label="skill.name"
-              >
-                <el-rate
-                  v-model="evaluationForm.skills[skill.id]"
-                  :max="3"
-                  show-score
-                  :texts="['不符合', '基本符合', '完全符合']"
-                />
-                <el-input
-                  v-model="evaluationForm.skillComments[skill.id]"
-                  type="textarea"
-                  :rows="2"
-                  placeholder="评价说明"
-                />
-              </el-form-item>
-            </div>
-
-            <div class="overall-evaluation">
-              <h3>综合评估</h3>
-              <el-form-item label="匹配程度">
-                <el-rate
-                  v-model="evaluationForm.overallMatch"
-                  :max="5"
-                  show-score
-                />
-              </el-form-item>
-              <el-form-item label="评估意见">
-                <el-input
-                  v-model="evaluationForm.overallComment"
-                  type="textarea"
-                  :rows="4"
-                  placeholder="请输入综合评估意见"
-                />
-              </el-form-item>
-            </div>
-
-            <div class="form-actions">
-              <el-button type="primary" @click="handleSubmitEvaluation">提交评估</el-button>
-              <el-button @click="resetEvaluationForm">重置</el-button>
-            </div>
-          </el-form>
-        </div>
-      </el-aside>
     </el-container>
 
     <!-- 添加职位模板对话框 -->
@@ -253,9 +406,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Plus, Search, Delete } from '@element-plus/icons-vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { ElMessage, ElLoading } from 'element-plus'
+import { Plus, Search, Delete, Document, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils/format'
 import api from '@/api'
 
@@ -267,6 +420,28 @@ const showTemplateDialog = ref(false)
 const resumes = ref([])
 const positionTemplates = ref([])
 const templateFormRef = ref(null)
+const evaluationResult = ref(null)
+const evaluationLoading = ref(false)
+const currentStep = ref(0)
+const activeTab = ref('template')
+// 添加评估历史记录
+const evaluationHistory = ref(new Map())
+
+// 添加显示评估标签页的计算属性
+const showEvaluationTab = computed(() => {
+  // 如果有评估结果，则显示评估标签页
+  if (evaluationResult.value) {
+    return true
+  }
+  
+  // 如果没有评估结果，但有历史评估结果，也显示评估标签页
+  if (selectedResumeId.value && selectedTemplate.value) {
+    const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
+    return evaluationHistory.value.has(historyKey)
+  }
+  
+  return false
+})
 
 // 模板表单数据
 const templateForm = ref({
@@ -360,15 +535,113 @@ const getTemplateSkills = (templateId) => {
   return template ? template.skills : []
 }
 
-// 事件处理方法
-const handleResumeSelect = (resume) => {
-  selectedResumeId.value = resume.id
-  resetEvaluationForm()
+// 获取选中的简历名称
+const getSelectedResumeName = () => {
+  if (!selectedResumeId.value) return ''
+  const resume = resumes.value.find(r => r.id === selectedResumeId.value)
+  return resume ? resume.name : ''
 }
 
-const handleTemplateSelect = (template) => {
+// 获取选中的职位模板名称
+const getSelectedTemplateName = () => {
+  if (!selectedTemplate.value) return ''
+  const template = positionTemplates.value.find(t => t.id === selectedTemplate.value)
+  return template ? template.name : ''
+}
+
+// 获取匹配分数颜色
+const getMatchScoreColor = (score) => {
+  if (score >= 80) return '#67C23A' // 绿色
+  if (score >= 60) return '#E6A23C' // 黄色
+  return '#F56C6C' // 红色
+}
+
+// 获取分数类型
+const getScoreType = (score) => {
+  if (score >= 80) return 'success'
+  if (score >= 60) return 'warning'
+  return 'danger'
+}
+
+// 获取匹配分数标签
+const getMatchScoreLabel = (score) => {
+  if (score >= 80) return '高度匹配'
+  if (score >= 60) return '基本匹配'
+  return '匹配度低'
+}
+
+// 添加防抖函数
+const debounce = (fn, delay) => {
+  let timer = null
+  return function (...args) {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => {
+      fn.apply(this, args)
+    }, delay)
+  }
+}
+
+// 修改事件处理方法
+const handleResumeSelect = debounce(async (resume) => {
+  // 显示选择反馈
+  ElMessage.success(`已选择简历：${resume.name}`)
+  
+  // 更新选中状态
+  selectedResumeId.value = resume.id
+  
+  // 检查是否有历史评估结果
+  const historyKey = `${resume.id}_${selectedTemplate.value}`
+  if (evaluationHistory.value.has(historyKey)) {
+    evaluationResult.value = evaluationHistory.value.get(historyKey)
+    activeTab.value = 'evaluation'
+  } else {
+    evaluationResult.value = null
+    activeTab.value = 'template'
+  }
+}, 100)
+
+const handleTemplateSelect = debounce(async (template) => {
+  // 更新选中状态
   selectedTemplate.value = template.id
-  resetEvaluationForm()
+  ElMessage.success(`已选择职位模板：${template.name}`)
+  
+  // 检查是否有历史评估结果
+  const historyKey = `${selectedResumeId.value}_${template.id}`
+  if (evaluationHistory.value.has(historyKey)) {
+    evaluationResult.value = evaluationHistory.value.get(historyKey)
+    activeTab.value = 'evaluation'
+  } else {
+    evaluationResult.value = null
+    activeTab.value = 'template'
+  }
+}, 100)
+
+// 优化监听器
+watch([selectedResumeId, selectedTemplate], async ([resumeId, templateId]) => {
+  if (!resumeId) {
+    currentStep.value = 0
+  } else if (!templateId) {
+    currentStep.value = 1
+  } else {
+    currentStep.value = 2
+  }
+}, { immediate: true })
+
+// 监听评估结果变化
+watch(evaluationResult, (result) => {
+  if (result) {
+    currentStep.value = 3
+  }
+})
+
+// 获取表格行的类名
+const getRowClassName = ({ row }) => {
+  return row.id === selectedTemplate.value ? 'selected-row' : ''
+}
+
+// 处理表格行点击
+const handleTemplateRowClick = (row) => {
+  handleTemplateSelect(row)
 }
 
 // 添加技能
@@ -497,31 +770,127 @@ const resetTemplateForm = () => {
   }
 }
 
-// 提交评估
-const handleSubmitEvaluation = async () => {
-  if (!selectedTemplate.value || !selectedResumeId.value) {
+// 开始评估
+const handleStartEvaluation = async () => {
+  if (!selectedResumeId.value || !selectedTemplate.value) {
     ElMessage.warning('请选择简历和职位模板')
     return
   }
 
   try {
-    // TODO: 实现评估提交逻辑
-    ElMessage.success('评估提交成功')
-    resetEvaluationForm()
+    evaluationLoading.value = true
+    const loadingInstance = ElLoading.service({
+      lock: true,
+      text: '正在评估中，请稍候...',
+      background: 'rgba(0, 0, 0, 0.7)'
+    })
+
+    const response = await api.evaluateResumeWithPosition(
+      selectedResumeId.value,
+      selectedTemplate.value
+    )
+
+    loadingInstance.close()
+    evaluationLoading.value = false
+
+    if (response.data.status === 200 || response.data.code === 200) {
+      if (response.data.data && response.data.data.evaluation_result) {
+        // 先保存评估结果
+        const result = response.data.data.evaluation_result
+        
+        // 保存到评估历史
+        const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
+        evaluationHistory.value.set(historyKey, result)
+        
+        ElMessage.success('评估完成')
+        
+        // 设置评估结果
+        evaluationResult.value = result
+        
+        // 先切换标签页
+        activeTab.value = 'evaluation'
+        
+        // 确保组件渲染完成后触发布局更新
+        nextTick(() => {
+          setTimeout(() => {
+            try {
+              window.dispatchEvent(new Event('resize'))
+            } catch (e) {
+              console.log('忽略 resize 事件错误')
+            }
+          }, 300)
+        })
+      } else {
+        ElMessage.error('评估结果格式不正确，请重试')
+        console.error('评估结果格式不正确:', response.data)
+      }
+    } else {
+      const errorMsg = response.data.msg || response.data.message || '评估失败'
+      ElMessage.error(errorMsg)
+      console.error('评估失败:', errorMsg)
+      
+      // 如果是模型调用失败，给出更具体的提示
+      if (errorMsg.includes('模型调用失败')) {
+        ElMessage({
+          type: 'info',
+          message: '模型服务暂时不可用，请稍后再试',
+          duration: 5000
+        })
+      }
+    }
   } catch (error) {
-    console.error('提交评估失败:', error)
-    ElMessage.error('提交评估失败，请重试')
+    evaluationLoading.value = false
+    console.error('评估失败:', error)
+    
+    // 获取详细错误信息
+    const errorMsg = error.response?.data?.msg || 
+                    error.response?.data?.message || 
+                    error.message || 
+                    '评估失败，请重试'
+    
+    ElMessage.error(errorMsg)
+    
+    // 如果是网络错误，给出更具体的提示
+    if (error.message && error.message.includes('Network Error')) {
+      ElMessage({
+        type: 'info',
+        message: '网络连接失败，请检查网络连接后重试',
+        duration: 5000
+      })
+    }
   }
 }
 
-// 重置评估表单
-const resetEvaluationForm = () => {
-  evaluationForm.value = {
-    skills: {},
-    skillComments: {},
-    overallMatch: 0,
-    overallComment: ''
-  }
+// 重置评估
+const resetEvaluation = () => {
+  // 先保存当前评估结果的引用，以便在切换回来时恢复
+  const currentResult = evaluationResult.value
+  const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
+  
+  // 先切换到模板标签页
+  activeTab.value = 'template'
+  
+  // 使用更长的延迟确保 DOM 更新后再清空评估结果
+  setTimeout(() => {
+    // 暂时清空评估结果，以便切换标签页时不会出现渲染问题
+    evaluationResult.value = null
+    
+    // 再次触发布局更新
+    nextTick(() => {
+      setTimeout(() => {
+        try {
+          window.dispatchEvent(new Event('resize'))
+          
+          // 确保布局更新后，将评估结果重新保存到历史记录中
+          if (currentResult) {
+            evaluationHistory.value.set(historyKey, currentResult)
+          }
+        } catch (e) {
+          console.log('忽略 resize 事件错误')
+        }
+      }, 300)
+    })
+  }, 300)
 }
 
 // 添加删除模板方法
@@ -536,10 +905,169 @@ const handleDeleteTemplate = async (template) => {
   }
 }
 
-// 组件挂载时获取数据
+// 添加全局错误处理器来忽略 ResizeObserver 警告
+const ignoreResizeObserverError = () => {
+  // 捕获 error 事件
+  window.addEventListener('error', (e) => {
+    if (e.message && e.message.includes('ResizeObserver')) {
+      e.stopPropagation()
+      e.preventDefault()
+      console.log('已忽略 ResizeObserver 错误:', e.message)
+      return false
+    }
+  }, true)
+  
+  // 捕获 unhandledrejection 事件
+  window.addEventListener('unhandledrejection', (event) => {
+    if (event.reason && event.reason.message && event.reason.message.includes('ResizeObserver')) {
+      event.preventDefault()
+      console.log('已忽略 ResizeObserver Promise 错误:', event.reason.message)
+      return false
+    }
+  }, true)
+  
+  // 重写 console.error 以过滤 ResizeObserver 错误
+  const originalConsoleError = console.error
+  console.error = function(...args) {
+    if (args.length > 0 && 
+        typeof args[0] === 'string' && 
+        args[0].includes('ResizeObserver')) {
+      console.log('已忽略 ResizeObserver 控制台错误')
+      return
+    }
+    originalConsoleError.apply(console, args)
+  }
+}
+
+// 添加标签页切换处理函数
+const handleTabChange = (tab) => {
+  // 在切换到模板标签页时，确保评估结果不会干扰渲染
+  if (tab === 'template') {
+    // 使用 nextTick 确保 DOM 更新后再执行
+    nextTick(() => {
+      // 延迟触发重新布局，给组件足够的时间完成渲染
+      setTimeout(() => {
+        try {
+          // 在触发 resize 事件前，先临时禁用 ResizeObserver
+          const originalResizeObserver = window.ResizeObserver
+          window.ResizeObserver = class MockResizeObserver {
+            constructor(callback) {
+              this.callback = callback
+            }
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+          }
+          
+          // 触发 resize 事件
+          window.dispatchEvent(new Event('resize'))
+          
+          // 恢复 ResizeObserver
+          setTimeout(() => {
+            window.ResizeObserver = originalResizeObserver
+          }, 100)
+        } catch (e) {
+          console.log('忽略 resize 事件错误')
+        }
+      }, 300)
+    })
+  } else if (tab === 'evaluation') {
+    // 评估结果标签页也需要特殊处理
+    // 确保有评估结果
+    const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
+    if (evaluationHistory.value.has(historyKey) && !evaluationResult.value) {
+      // 恢复评估结果
+      evaluationResult.value = evaluationHistory.value.get(historyKey)
+    }
+    
+    nextTick(() => {
+      setTimeout(() => {
+        try {
+          window.dispatchEvent(new Event('resize'))
+        } catch (e) {
+          console.log('忽略 resize 事件错误')
+        }
+      }, 300)
+    })
+  }
+}
+
+// 将所有生命周期钩子放在setup函数的顶层
 onMounted(() => {
+  ignoreResizeObserverError()
   fetchResumeList()
   fetchPositionTemplates()
+})
+
+// 修改 watch 函数，优化标签页切换监听
+watch(activeTab, (newTab, oldTab) => {
+  // 当从评估结果切换到模板标签页时，需要特殊处理
+  if (newTab === 'template' && oldTab === 'evaluation') {
+    // 先暂时清空评估结果，避免渲染问题
+    const tempResult = evaluationResult.value
+    const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
+    
+    // 暂时清空评估结果
+    evaluationResult.value = null
+    
+    // 使用更长的延迟确保组件有足够的时间重新渲染
+    nextTick(() => {
+      setTimeout(() => {
+        try {
+          // 在触发 resize 事件前，先临时禁用 ResizeObserver
+          const originalResizeObserver = window.ResizeObserver
+          window.ResizeObserver = class MockResizeObserver {
+            constructor(callback) {
+              this.callback = callback
+            }
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+          }
+          
+          // 触发 resize 事件
+          window.dispatchEvent(new Event('resize'))
+          
+          // 恢复 ResizeObserver
+          setTimeout(() => {
+            window.ResizeObserver = originalResizeObserver
+            
+            // 将评估结果保存到历史记录
+            if (tempResult) {
+              evaluationHistory.value.set(historyKey, tempResult)
+            }
+          }, 100)
+        } catch (e) {
+          console.log('忽略布局更新错误:', e)
+          
+          // 确保即使出错也能恢复历史记录
+          if (tempResult) {
+            evaluationHistory.value.set(historyKey, tempResult)
+          }
+        }
+      }, 500)
+    })
+  } else if (newTab === 'evaluation' && oldTab === 'template') {
+    // 从模板标签页切换到评估结果标签页时，需要恢复评估结果
+    const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
+    if (evaluationHistory.value.has(historyKey) && !evaluationResult.value) {
+      // 恢复评估结果
+      nextTick(() => {
+        evaluationResult.value = evaluationHistory.value.get(historyKey)
+        
+        // 确保组件渲染完成后触发布局更新
+        nextTick(() => {
+          setTimeout(() => {
+            try {
+              window.dispatchEvent(new Event('resize'))
+            } catch (e) {
+              console.log('忽略 resize 事件错误')
+            }
+          }, 300)
+        })
+      })
+    }
+  }
 })
 </script>
 
@@ -547,6 +1075,9 @@ onMounted(() => {
 .evaluation-container {
   height: 100vh;
   background-color: #f5f7fa;
+  display: flex;
+  flex-direction: column;
+  position: relative;
 }
 
 .evaluation-header {
@@ -556,178 +1087,291 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 0 20px;
+  position: relative;
+  z-index: 1;
+}
+
+.steps-guide {
+  flex-shrink: 0;
 }
 
 .main-container {
-  height: calc(100vh - 60px);
+  flex: 1;
+  position: relative;
+  display: flex;
+  min-height: 0;
 }
 
 .evaluation-aside {
+  width: 280px;
   background-color: #fff;
   border-right: 1px solid #e6e6e6;
+  display: flex;
+  flex-direction: column;
+  position: relative;
 }
 
 .aside-header {
   padding: 20px;
+  flex-shrink: 0;
+}
+
+.resume-list {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+:deep(.el-scrollbar) {
+  height: 100%;
+}
+
+:deep(.el-scrollbar__wrap) {
+  overflow-x: hidden;
+}
+
+.app-main {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  background-color: #fff;
+  border-radius: 4px;
+}
+
+:deep(.el-tabs) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+:deep(.el-tabs__header) {
+  margin: 0;
+  padding: 0 20px;
+  background-color: #fff;
+  border-bottom: 1px solid #e4e7ed;
+}
+
+:deep(.el-tabs__content) {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+:deep(.el-tab-pane) {
+  height: 100%;
+  overflow: auto;
+  padding: 20px;
+}
+
+.evaluation-content {
+  position: relative;
+  height: 100%;
+  overflow: auto;
+  contain: content;
+}
+
+/* 优化表格布局 */
+.position-list {
+  margin-top: 20px;
+  background-color: #fff;
+  border-radius: 4px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  overflow: auto;
+}
+
+:deep(.el-table) {
+  width: 100%;
+}
+
+:deep(.el-table__body-wrapper) {
+  overflow-x: auto;
+  min-height: 200px;
+}
+
+/* 优化卡片布局 */
+.el-card {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+:deep(.el-card__body) {
+  flex: 1;
+  position: relative;
+  overflow: auto;
+}
+
+/* 添加性能优化相关的样式 */
+:deep(.el-table__inner-wrapper) {
+  height: auto !important;
+}
+
+:deep(.el-scrollbar__view) {
+  height: 100%;
+  contain: content;
+}
+
+:deep(.el-tabs__content),
+:deep(.el-tab-pane) {
+  contain: content;
+}
+
+/* 优化渲染性能 */
+.resume-item,
+.skill-item,
+.evaluation-header,
+.card-header {
+  contain: layout style paint;
+}
+
+.evaluation-header {
+  background-color: #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 20px;
+  position: relative;
+  z-index: 1;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+}
+
+.app-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-left: 10px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.score-card,
+.education-card,
+.skills-card,
+.suggestion-card {
+  margin-bottom: 20px;
+}
+
+.score-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+}
+
+.score-detail {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.score-tag {
+  margin-left: 8px;
+}
+
+.skills-content {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.resume-list {
-  height: calc(100% - 80px);
-  padding: 0 20px;
-}
-
-.resume-item {
-  margin-bottom: 16px;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.resume-item.active .el-card {
-  border-color: var(--el-color-primary);
-}
-
-.resume-card-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.resume-info h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
-  color: #303133;
-}
-
-.resume-date {
-  font-size: 12px;
-  color: #909399;
-}
-
-.position-main {
-  padding: 20px;
-  background-color: #f5f7fa;
-}
-
-.position-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-}
-
-.position-header h2 {
-  margin: 0;
-}
-
-.position-card {
-  margin-bottom: 20px;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.position-card.active {
-  border-color: var(--el-color-primary);
-}
-
-.position-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.position-card-header h3 {
-  margin: 0;
-  font-size: 16px;
-}
-
-.position-card-content {
-  font-size: 14px;
-}
-
-.skills-list {
-  margin: 10px 0;
-}
-
-.skill-tag {
-  margin: 4px;
-}
-
-.description {
-  color: #606266;
-  margin-top: 10px;
-  font-size: 13px;
-}
-
-.evaluation-form-aside {
-  background-color: #fff;
-  border-left: 1px solid #e6e6e6;
-  padding: 20px;
-}
-
-.evaluation-form-header {
-  margin-bottom: 20px;
-}
-
-.evaluation-form-header h2 {
-  margin: 0;
-}
-
-.skills-evaluation,
-.overall-evaluation {
-  margin-bottom: 20px;
-  padding: 20px;
-  background-color: #f8f9fa;
-  border-radius: 4px;
-}
-
-.skills-evaluation h3,
-.overall-evaluation h3 {
-  margin-top: 0;
-  margin-bottom: 16px;
-  color: #303133;
-}
-
 .skill-item {
+  border-bottom: 1px solid #eee;
+  padding-bottom: 16px;
+}
+
+.skill-header {
   display: flex;
-  gap: 10px;
-  margin-bottom: 10px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
 }
 
 .skill-name {
-  flex: 1;
+  font-weight: 500;
+  font-size: 16px;
 }
 
-.form-actions {
+.skill-detail {
+  padding-left: 16px;
+}
+
+.skill-detail p {
+  margin: 4px 0;
+}
+
+.strength-weakness {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.strengths h4,
+.weaknesses h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.strengths ul,
+.weaknesses ul {
+  padding-left: 20px;
+  margin: 0;
+}
+
+.strengths li,
+.weaknesses li {
+  margin-bottom: 8px;
+}
+
+.overall-comments,
+.interview-suggestions {
   margin-top: 20px;
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
 }
 
-.skills-container {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.overall-comments h4,
+.interview-suggestions h4 {
+  margin-bottom: 12px;
 }
 
-.skill-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.interview-suggestions ul {
+  padding-left: 20px;
+  margin: 0;
 }
 
-.skill-name {
-  flex: 2;
+.interview-suggestions li {
+  margin-bottom: 8px;
 }
 
-.skill-level {
-  flex: 1;
+.start-evaluation-btn {
+  width: 100%;
+  margin-top: 16px;
 }
 
-/* 添加新的样式 */
 .template-dialog :deep(.el-dialog__body) {
   padding: 30px;
 }
@@ -803,14 +1447,6 @@ onMounted(() => {
   margin-top: 8px;
 }
 
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  padding-top: 20px;
-}
-
-/* 覆盖 Element Plus 默认样式 */
 :deep(.el-form-item__label) {
   font-weight: 500;
 }
@@ -823,5 +1459,159 @@ onMounted(() => {
 :deep(.el-input__wrapper:hover),
 :deep(.el-select__wrapper:hover) {
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.empty-evaluation {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.empty-icon {
+  font-size: 60px;
+  color: var(--el-color-info-light-5);
+}
+
+.empty-hint {
+  margin-top: 20px;
+  color: var(--el-color-info);
+}
+
+.empty-hint p {
+  margin: 8px 0;
+}
+
+.resume-item {
+  padding: 10px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.resume-item:hover {
+  transform: translateY(-2px);
+}
+
+.resume-item.active {
+  background-color: var(--el-color-primary-light-9);
+}
+
+.resume-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background-color: var(--el-color-primary);
+}
+
+.resume-card-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.resume-info {
+  flex: 1;
+}
+
+.resume-info h3 {
+  margin: 0 0 8px 0;
+  font-size: 16px;
+  color: var(--el-text-color-primary);
+}
+
+.resume-date {
+  margin: 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+/* 优化标签页布局 */
+:deep(.el-tabs) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+:deep(.el-tabs__header) {
+  margin: 0;
+  padding: 0 20px;
+  background-color: #fff;
+  border-bottom: 1px solid #e4e7ed;
+}
+
+:deep(.el-tabs__content) {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+:deep(.el-tab-pane) {
+  height: 100%;
+  overflow: auto;
+  padding: 20px;
+}
+
+/* 优化表格容器 */
+.position-list {
+  margin-top: 20px;
+  background-color: #fff;
+  border-radius: 4px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  overflow: auto;
+}
+
+:deep(.el-table) {
+  width: 100%;
+}
+
+:deep(.el-table__body-wrapper) {
+  overflow-x: auto;
+  min-height: 200px;
+}
+
+/* 优化内容区域布局 */
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background-color: #fff;
+  border-radius: 4px;
+}
+
+.position-header {
+  padding: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #fff;
+}
+
+.action-hint {
+  padding: 20px;
+  background-color: #fff;
+  border-radius: 4px;
+  margin-top: 20px;
+}
+
+/* 优化技能标签样式 */
+.skill-tag {
+  margin: 2px 4px;
+}
+
+/* 优化表格行样式 */
+:deep(.el-table .selected-row) {
+  background-color: var(--el-color-primary-light-9);
+}
+
+:deep(.el-table .el-table__row:hover) {
+  cursor: pointer;
 }
 </style> 

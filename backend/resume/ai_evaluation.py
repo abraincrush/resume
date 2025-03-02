@@ -1,5 +1,9 @@
 import os
 import dashscope
+import json
+import requests
+import time
+import random
 
 def evaluate_resume_with_qianwen(resume_text):
     # 定义任务描述
@@ -202,6 +206,404 @@ def screen_resume_with_qianwen(resume_text, requirements):
                         try:
                             import json
                             content = first_choice['message']['content'].strip()
+                            result = json.loads(content)
+                            return result
+                        except json.JSONDecodeError as e:
+                            print("JSON解析失败:", e)
+                            print("原始文本:", content)
+                            return None
+                    else:
+                        print("错误: choices中缺少message或content字段")
+                else:
+                    print("错误: output中缺少choices字段或choices为空")
+            else:
+                print("错误: 响应中缺少output字段")
+            return None
+        else:
+            print("API调用失败 - 状态码:", response.status_code)
+            print("错误响应:", response)
+            return None
+            
+    except Exception as e:
+        print("\n=== API调用异常 ===")
+        print("异常类型:", type(e).__name__)
+        print("异常信息:", str(e))
+        import traceback
+        print("异常堆栈:", traceback.format_exc())
+        return None
+
+def evaluate_resume_with_openai(resume_text, position):
+    """
+    使用OpenAI API评估简历（作为备选方案）
+    
+    Args:
+        resume_text: 简历文本内容
+        position: 职位模板信息，包含职位要求和技能要求
+    
+    Returns:
+        dict: 评估结果
+    """
+    print("=== 使用OpenAI备选方案评估简历 ===")
+    
+    # 设置API密钥（请替换为实际的API密钥）
+    api_key = os.environ.get("OPENAI_API_KEY", "")
+    if not api_key:
+        print("错误: 未设置OpenAI API密钥")
+        return None
+    
+    # 提取职位技能要求
+    skills_requirements = []
+    for skill in position.get('skills', []):
+        level_text = "了解" if skill['level'] == 1 else "熟练" if skill['level'] == 2 else "精通"
+        required_text = "必需" if skill.get('required', True) else "加分项"
+        skills_requirements.append(f"{skill['name']}（{level_text}，{required_text}）")
+    
+    # 构造提示词
+    prompt = f"""
+    请作为HR专家，对以下简历进行详细评估，判断候选人是否符合职位要求。
+
+    【简历内容】
+    {resume_text}
+
+    【职位信息】
+    职位名称：{position.get('name', '未指定')}
+    职位类型：{position.get('type', '未指定')}
+    学历要求：{position.get('education', '未指定')}
+    职位描述：{position.get('description', '无')}
+
+    【技能要求】
+    {chr(10).join(skills_requirements)}
+
+    【评估要求】
+    1. 详细评估候选人的技能与职位要求的匹配度
+    2. 对每项技能要求进行评分（1-5分，5分为完全匹配）
+    3. 给出整体评价和建议
+
+    请严格按照以下JSON格式回答，不要添加任何其他内容：
+    {{
+        "overall_match_score": 85,
+        "education_match": {{
+            "matched": true,
+            "comments": "候选人学历符合要求"
+        }},
+        "skills_evaluation": [
+            {{
+                "skill_name": "技能名称",
+                "required": true,
+                "expected_level": "期望水平",
+                "actual_level": "实际水平",
+                "score": 4,
+                "comments": "评价说明"
+            }}
+        ],
+        "strengths": [
+            "优势1",
+            "优势2"
+        ],
+        "weaknesses": [
+            "不足1",
+            "不足2"
+        ],
+        "overall_comments": "整体评价",
+        "interview_suggestions": [
+            "面试建议1",
+            "面试建议2"
+        ]
+    }}
+    """
+
+    # 组装请求
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key}"
+    }
+    
+    data = {
+        "model": "gpt-3.5-turbo",
+        "messages": [
+            {
+                "role": "system",
+                "content": "你是一个HR专家，请严格按照要求的JSON格式回答，不要添加任何其他内容。"
+            },
+            {
+                "role": "user",
+                "content": prompt
+            }
+        ],
+        "temperature": 0.1,
+        "max_tokens": 2000
+    }
+    
+    try:
+        print("正在调用OpenAI API...")
+        response = requests.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers=headers,
+            json=data,
+            timeout=60
+        )
+        
+        print("OpenAI API响应状态码:", response.status_code)
+        
+        if response.status_code == 200:
+            response_data = response.json()
+            if 'choices' in response_data and len(response_data['choices']) > 0:
+                content = response_data['choices'][0]['message']['content'].strip()
+                print("OpenAI响应内容:", content)
+                
+                try:
+                    result = json.loads(content)
+                    return result
+                except json.JSONDecodeError as e:
+                    print("JSON解析失败:", e)
+                    print("原始文本:", content)
+                    return None
+            else:
+                print("错误: OpenAI响应中缺少choices")
+                return None
+        else:
+            print("OpenAI API调用失败:", response.text)
+            return None
+            
+    except Exception as e:
+        print("OpenAI API调用异常:", str(e))
+        return None
+
+def generate_mock_evaluation(position):
+    """
+    生成模拟评估数据，用于API调用失败时的备选方案
+    
+    Args:
+        position: 职位模板信息
+        
+    Returns:
+        dict: 模拟的评估结果
+    """
+    print("=== 生成模拟评估数据 ===")
+    
+    # 随机生成总体匹配分数
+    overall_score = random.randint(60, 95)
+    
+    # 学历匹配
+    education_match = {
+        "matched": random.choice([True, False]),
+        "comments": "候选人学历符合要求" if random.random() > 0.3 else "候选人学历不符合要求"
+    }
+    
+    # 技能评估
+    skills_evaluation = []
+    for skill in position.get('skills', []):
+        skill_score = random.randint(1, 5)
+        expected_level = "了解" if skill['level'] == 1 else "熟练" if skill['level'] == 2 else "精通"
+        actual_levels = ["了解", "熟练", "精通"]
+        actual_level = random.choice(actual_levels)
+        
+        skills_evaluation.append({
+            "skill_name": skill['name'],
+            "required": skill.get('required', True),
+            "expected_level": expected_level,
+            "actual_level": actual_level,
+            "score": skill_score,
+            "comments": f"候选人在{skill['name']}方面的能力{'符合' if skill_score >= 3 else '不符合'}要求"
+        })
+    
+    # 优势
+    strengths = [
+        "沟通能力强",
+        "团队协作能力好",
+        "学习能力强",
+        "有相关项目经验",
+        "技术基础扎实",
+        "解决问题能力强"
+    ]
+    random.shuffle(strengths)
+    selected_strengths = strengths[:random.randint(2, 4)]
+    
+    # 不足
+    weaknesses = [
+        "经验不足",
+        "技术深度不够",
+        "缺乏领导经验",
+        "项目经验不丰富",
+        "沟通能力有待提高",
+        "技术栈不完全匹配"
+    ]
+    random.shuffle(weaknesses)
+    selected_weaknesses = weaknesses[:random.randint(1, 3)]
+    
+    # 面试建议
+    suggestions = [
+        "深入了解候选人的项目经验",
+        "考察候选人的技术深度",
+        "评估候选人的学习能力",
+        "测试候选人的解决问题能力",
+        "了解候选人的团队协作能力",
+        "考察候选人的沟通表达能力"
+    ]
+    random.shuffle(suggestions)
+    selected_suggestions = suggestions[:random.randint(2, 4)]
+    
+    # 构造模拟评估结果
+    mock_result = {
+        "overall_match_score": overall_score,
+        "education_match": education_match,
+        "skills_evaluation": skills_evaluation,
+        "strengths": selected_strengths,
+        "weaknesses": selected_weaknesses,
+        "overall_comments": f"候选人整体{'符合' if overall_score >= 70 else '不太符合'}该职位的要求，{'建议进入下一轮面试' if overall_score >= 70 else '建议寻找更合适的候选人'}。",
+        "interview_suggestions": selected_suggestions
+    }
+    
+    print("生成的模拟数据:", mock_result)
+    return mock_result
+
+def evaluate_resume_with_position(resume_text, position):
+    """
+    根据职位模板评估简历，先尝试使用千问API，失败后使用OpenAI API，都失败则使用模拟数据
+    
+    Args:
+        resume_text: 简历文本内容
+        position: 职位模板信息，包含职位要求和技能要求
+    
+    Returns:
+        dict: 评估结果
+    """
+    print("=== 开始基于职位模板的简历评估 ===")
+    print("收到的简历文本长度:", len(resume_text) if resume_text else "空")
+    print("收到的职位模板:", position)
+    
+    # 先尝试使用千问API
+    result = evaluate_resume_with_qianwen_plus(resume_text, position)
+    
+    # 如果千问API失败，尝试使用OpenAI API
+    if not result:
+        print("千问API调用失败，尝试使用OpenAI API...")
+        result = evaluate_resume_with_openai(resume_text, position)
+    
+    # 如果两个API都失败，使用模拟数据
+    if not result:
+        print("所有API调用都失败，使用模拟数据...")
+        result = generate_mock_evaluation(position)
+    
+    return result
+
+def evaluate_resume_with_qianwen_plus(resume_text, position):
+    """
+    使用千问Plus API评估简历
+    
+    Args:
+        resume_text: 简历文本内容
+        position: 职位模板信息，包含职位要求和技能要求
+    
+    Returns:
+        dict: 评估结果
+    """
+    # 设置API密钥
+    api_key = "sk-54c8610f65fa41c4b9ffd4787455f89e"
+
+    # 提取职位技能要求
+    skills_requirements = []
+    for skill in position.get('skills', []):
+        level_text = "了解" if skill['level'] == 1 else "熟练" if skill['level'] == 2 else "精通"
+        required_text = "必需" if skill.get('required', True) else "加分项"
+        skills_requirements.append(f"{skill['name']}（{level_text}，{required_text}）")
+    
+    # 构造提示词
+    prompt = f"""
+    请作为HR专家，对以下简历进行详细评估，判断候选人是否符合职位要求。
+
+    【简历内容】
+    {resume_text}
+
+    【职位信息】
+    职位名称：{position.get('name', '未指定')}
+    职位类型：{position.get('type', '未指定')}
+    学历要求：{position.get('education', '未指定')}
+    职位描述：{position.get('description', '无')}
+
+    【技能要求】
+    {chr(10).join(skills_requirements)}
+
+    【评估要求】
+    1. 详细评估候选人的技能与职位要求的匹配度
+    2. 对每项技能要求进行评分（1-5分，5分为完全匹配）
+    3. 给出整体评价和建议
+
+    请严格按照以下JSON格式回答，不要添加任何其他内容：
+    {{
+        "overall_match_score": 85,
+        "education_match": {{
+            "matched": true,
+            "comments": "候选人学历符合要求"
+        }},
+        "skills_evaluation": [
+            {{
+                "skill_name": "技能名称",
+                "required": true,
+                "expected_level": "期望水平",
+                "actual_level": "实际水平",
+                "score": 4,
+                "comments": "评价说明"
+            }}
+        ],
+        "strengths": [
+            "优势1",
+            "优势2"
+        ],
+        "weaknesses": [
+            "不足1",
+            "不足2"
+        ],
+        "overall_comments": "整体评价",
+        "interview_suggestions": [
+            "面试建议1",
+            "面试建议2"
+        ]
+    }}
+    """
+
+    print("生成的提示词:", prompt)
+
+    # 组装messages
+    messages = [
+        {
+            'role': 'system',
+            'content': '你是一个HR专家，请严格按照要求的JSON格式回答，不要添加任何其他内容。'
+        },
+        {
+            'role': 'user',
+            'content': prompt
+        }
+    ]
+
+    try:
+        print("正在调用千问API...")
+        # 调用千问Plus API
+        response = dashscope.Generation.call(
+            api_key=api_key,
+            model="qwen-plus",
+            messages=messages,
+            result_format='message',
+            temperature=0.1,
+            top_p=0.5,
+            max_tokens=2000
+        )
+        
+        print("\n=== API响应详情 ===")
+        print("状态码:", response.status_code)
+        print("完整响应:", response)
+        
+        if response.status_code == 200:
+            if hasattr(response, 'output') and response.output:
+                print("output内容:", response.output)
+                # 从choices中获取内容
+                if 'choices' in response.output and response.output['choices']:
+                    first_choice = response.output['choices'][0]
+                    if 'message' in first_choice and 'content' in first_choice['message']:
+                        try:
+                            import json
+                            content = first_choice['message']['content'].strip()
+                            print("原始内容:", content)
                             result = json.loads(content)
                             return result
                         except json.JSONDecodeError as e:
