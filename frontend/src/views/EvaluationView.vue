@@ -331,7 +331,7 @@
           <el-select v-model="templateForm.type" placeholder="请选择职位类型" class="full-width">
             <el-option label="全职" value="full-time" />
             <el-option label="兼职" value="part-time" />
-            <el-option label="实习" value="internship" />
+            <el-option label="实习" value="intern" />
           </el-select>
         </el-form-item>
         
