@@ -111,8 +111,9 @@
                           type="primary"
                           size="small"
                           @click.stop="handleTemplateSelect(scope.row)"
+                          :disabled="!selectedResumeId.value"
                         >
-                          选择
+                          {{ selectedTemplate === scope.row.id ? '已选择' : '选择' }}
                         </el-button>
                         <el-button
                           type="danger"
@@ -126,22 +127,14 @@
                   </el-table>
                 </div>
 
-                <div class="action-hint" v-if="selectedTemplate">
+                <!-- 未选择简历时的提示 -->
+                <div v-if="!selectedResumeId" class="template-hint">
                   <el-alert
-                    title="已选择职位模板，请点击「开始评估」按钮"
-                    type="success"
+                    title="请先选择一份简历"
+                    type="info"
                     :closable="false"
                     show-icon
                   />
-                  <el-button 
-                    type="primary" 
-                    size="large"
-                    @click="handleStartEvaluation" 
-                    :loading="evaluationLoading"
-                    class="start-evaluation-btn"
-                  >
-                    开始评估
-                  </el-button>
                 </div>
               </el-tab-pane>
 
@@ -295,6 +288,26 @@
                 </div>
               </el-tab-pane>
             </el-tabs>
+
+            <!-- 底部操作提示栏 -->
+            <div class="action-hint" v-if="shouldShowActionHint">
+              <el-alert
+                :title="actionHintTitle"
+                :type="actionHintType"
+                :closable="false"
+                show-icon
+              />
+              <el-button 
+                v-if="canStartEvaluation"
+                type="primary" 
+                size="large"
+                @click="handleStartEvaluation" 
+                :loading="evaluationLoading"
+                class="start-evaluation-btn"
+              >
+                开始评估
+              </el-button>
+            </div>
           </div>
         </template>
 
@@ -337,7 +350,6 @@
         
         <el-form-item label="学历要求" prop="education">
           <el-select v-model="templateForm.education" placeholder="请选择学历要求" class="full-width">
-            <el-option label="不限" value="none" />
             <el-option label="大专" value="college" />
             <el-option label="本科" value="bachelor" />
             <el-option label="硕士" value="master" />
@@ -462,7 +474,18 @@ const templateRules = {
     { required: true, message: '请选择职位类型', trigger: 'change' }
   ],
   education: [
-    { required: true, message: '请选择学历要求', trigger: 'change' }
+    { required: true, message: '请选择学历要求', trigger: 'change' },
+    { 
+      validator: (rule, value, callback) => {
+        const validValues = ['college', 'bachelor', 'master', 'phd']
+        if (!validValues.includes(value)) {
+          callback(new Error('请选择有效的学历要求'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'change'
+    }
   ]
 }
 
@@ -704,14 +727,20 @@ const handleTemplateSubmit = async () => {
         .filter(skill => skill.name && skill.level) // 过滤掉未填写完整的技能
         .map(skill => ({
           name: skill.name.trim(),
-          level: parseInt(skill.level),
-          required: !!skill.required
-      }))
+          level: parseInt(skill.level)
+        }))
     }
     
     // 验证必填字段
     if (!positionData.name || !positionData.type || !positionData.education) {
       ElMessage.error('请填写所有必填字段')
+      return
+    }
+    
+    // 验证学历值
+    const validEducationValues = ['college', 'bachelor', 'master', 'phd']
+    if (!validEducationValues.includes(positionData.education)) {
+      ElMessage.error('请选择有效的学历要求')
       return
     }
     
@@ -721,11 +750,18 @@ const handleTemplateSubmit = async () => {
       return
     }
 
+    // 验证技能等级范围
+    const invalidSkills = positionData.skills.filter(skill => skill.level < 1 || skill.level > 3)
+    if (invalidSkills.length > 0) {
+      ElMessage.error('技能等级必须在1-3之间')
+      return
+    }
+
     // 打印请求数据，用于调试
     console.log('创建职位请求数据:', positionData)
     
     const response = await api.createPosition(positionData)
-    console.log('创建职位响应:', response) // 添加响应日志
+    console.log('创建职位响应:', response)
 
     if (response.data.status === 200 || response.data.code === 200) {
       ElMessage.success('职位创建成功')
@@ -1069,6 +1105,37 @@ watch(activeTab, (newTab, oldTab) => {
     }
   }
 })
+
+// 添加计算属性
+const shouldShowActionHint = computed(() => {
+  return selectedResumeId.value && activeTab.value === 'template'
+})
+
+const actionHintTitle = computed(() => {
+  if (!selectedTemplate.value) {
+    return '请选择一个职位模板'
+  }
+  const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
+  if (evaluationHistory.value.has(historyKey)) {
+    return '该简历已经过评估，可以查看评估结果或重新评估'
+  }
+  return '已选择职位模板，请点击「开始评估」按钮'
+})
+
+const actionHintType = computed(() => {
+  if (!selectedTemplate.value) {
+    return 'info'
+  }
+  const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
+  return evaluationHistory.value.has(historyKey) ? 'warning' : 'success'
+})
+
+const canStartEvaluation = computed(() => {
+  return selectedResumeId.value && 
+         selectedTemplate.value && 
+         !evaluationLoading.value &&
+         activeTab.value === 'template'
+})
 </script>
 
 <style scoped>
@@ -1183,6 +1250,7 @@ watch(activeTab, (newTab, oldTab) => {
 /* 优化表格布局 */
 .position-list {
   margin-top: 20px;
+  margin-bottom: 80px;
   background-color: #fff;
   border-radius: 4px;
   box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
@@ -1368,8 +1436,8 @@ watch(activeTab, (newTab, oldTab) => {
 }
 
 .start-evaluation-btn {
-  width: 100%;
-  margin-top: 16px;
+  margin: 0;
+  min-width: 120px;
 }
 
 .template-dialog :deep(.el-dialog__body) {
@@ -1594,11 +1662,30 @@ watch(activeTab, (newTab, oldTab) => {
   background-color: #fff;
 }
 
+.template-hint {
+  margin: 20px;
+  display: flex;
+  justify-content: center;
+}
+
 .action-hint {
-  padding: 20px;
+  position: fixed;
+  bottom: 0;
+  left: 280px;
+  right: 0;
+  padding: 16px 20px;
   background-color: #fff;
-  border-radius: 4px;
-  margin-top: 20px;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.1);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: all 0.3s ease;
+}
+
+.action-hint :deep(.el-alert) {
+  margin-right: 20px;
+  flex: 1;
 }
 
 /* 优化技能标签样式 */
@@ -1613,5 +1700,17 @@ watch(activeTab, (newTab, oldTab) => {
 
 :deep(.el-table .el-table__row:hover) {
   cursor: pointer;
+}
+
+/* 确保主内容区域有足够的底部内边距 */
+:deep(.el-tab-pane) {
+  padding-bottom: 100px;
+}
+
+/* 优化滚动区域 */
+.main-content {
+  position: relative;
+  height: 100%;
+  overflow: auto;
 }
 </style> 
