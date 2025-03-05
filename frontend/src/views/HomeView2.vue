@@ -16,6 +16,9 @@
             <el-button type="primary" @click="$router.push('/evaluation')">
               <el-icon><Document /></el-icon>简历评估
             </el-button>
+            <el-button type="primary" @click="$router.push('/schedule')">
+              <el-icon><Calendar /></el-icon>日程管理
+            </el-button>
           </div>
         </div>
         <div class="header-right">

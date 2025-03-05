@@ -5,6 +5,11 @@
       <div class="header-left">
         <h1 class="app-title">简历评估</h1>
       </div>
+      <div class="header-right">
+        <el-button type="primary" @click="navigateToSchedule">
+          <el-icon><Calendar /></el-icon>日程管理
+        </el-button>
+      </div>
     </el-header>
 
     <!-- 步骤指引 -->
@@ -409,9 +414,12 @@
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { ElMessage, ElMessageBox, ElLoading } from 'element-plus'
-import { Plus, Search, Delete, Document, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled } from '@element-plus/icons-vue'
+import { Plus, Search, Delete, Document, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled, Calendar } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils/format'
 import api from '@/api'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
 
 // 状态管理
 const searchQuery = ref('')
@@ -1032,6 +1040,11 @@ const handleTabChange = (tab) => {
   }
 }
 
+// 添加导航方法
+const navigateToSchedule = () => {
+  router.push('/schedule')
+}
+
 // 将所有生命周期钩子放在setup函数的顶层
 onMounted(() => {
   ignoreResizeObserverError()
@@ -1297,7 +1310,7 @@ watch(activeTab, (newTab, oldTab) => {
   margin-left: 10px;
 }
 
-.header-actions {
+.header-right {
   display: flex;
   gap: 12px;
 }

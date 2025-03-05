@@ -37,6 +37,11 @@ const routes = [
     name: 'evaluation',
     component: EvaluationView,
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/schedule',
+    name: 'Schedule',
+    component: () => import('../views/ScheduleView.vue')
   }
 ]
 
