@@ -26,6 +26,11 @@ const api = {
     return axios.get(`${base.baseUrl}${base.positions}`)
   },
 
+  // 删除职位
+  deletePosition(id) {
+    return axios.delete(`${base.baseUrl}${base.positions}/${id}`)
+  },
+
   /**
    * 简历相关接口
    */

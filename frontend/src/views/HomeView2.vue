@@ -148,6 +148,12 @@
                           <el-button type="primary" @click="handleReEvaluate">
                             <el-icon><RefreshRight /></el-icon>重新评估
                           </el-button>
+                          <el-button type="success" @click="handleScheduleInterview">
+                            <el-icon><Calendar /></el-icon>安排面试
+                          </el-button>
+                          <el-button type="danger" @click="handleDeleteResume">
+                            <el-icon><Delete /></el-icon>删除
+                          </el-button>
                         </div>
                       </div>
                       
@@ -165,7 +171,7 @@
                             <div class="score-content">
                               <el-progress
                                 type="dashboard"
-                                :percentage="selectedResume.score * 10"
+                                :percentage="getProgressPercentage(selectedResume.score * 10)"
                                 :color="getScoreColor"
                               />
                               <div class="score-detail">
@@ -593,7 +599,7 @@
   <script setup>
   import { ref, computed, onMounted } from 'vue'
   import { ElMessage, ElLoading } from 'element-plus'
-  import { Plus, Search, UploadFilled, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled, Delete, Document } from '@element-plus/icons-vue'
+  import { Plus, Search, UploadFilled, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled, Delete, Document, Calendar } from '@element-plus/icons-vue'
   import { formatDate } from '@/utils/format'
   import api from '@/api'
   import base from '@/api/base'
@@ -885,7 +891,20 @@
   const positionRules = {
     name: [{ required: true, message: '请输入职位名称', trigger: 'blur' }],
     type: [{ required: true, message: '请选择职位类型', trigger: 'change' }],
-    education: [{ required: true, message: '请选择学历要求', trigger: 'change' }]
+    education: [
+      { required: true, message: '请选择学历要求', trigger: 'change' },
+      { 
+        validator: (rule, value, callback) => {
+          const validEducation = ['college', 'bachelor', 'master', 'phd']
+          if (!validEducation.includes(value)) {
+            callback(new Error('无效的学历要求'))
+          } else {
+            callback()
+          }
+        },
+        trigger: 'change'
+      }
+    ]
   }
   
   // 常用技能列表

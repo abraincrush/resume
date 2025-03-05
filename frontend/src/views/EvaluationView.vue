@@ -335,9 +335,10 @@
           </el-select>
         </el-form-item>
         
+        <!-- 修改学历要求选择器 -->
         <el-form-item label="学历要求" prop="education">
           <el-select v-model="templateForm.education" placeholder="请选择学历要求" class="full-width">
-            <el-option label="不限" value="none" />
+            <!-- 移除 "不限" 选项 -->
             <el-option label="大专" value="college" />
             <el-option label="本科" value="bachelor" />
             <el-option label="硕士" value="master" />
@@ -407,7 +408,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
-import { ElMessage, ElLoading } from 'element-plus'
+import { ElMessage, ElMessageBox, ElLoading } from 'element-plus'
 import { Plus, Search, Delete, Document, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils/format'
 import api from '@/api'
@@ -447,12 +448,12 @@ const showEvaluationTab = computed(() => {
 const templateForm = ref({
   name: '',
   type: '',
-  education: '',
+  education: 'bachelor', // 设置默认值为本科
   description: '',
   skills: []
 })
 
-// 模板表单验证规则
+// 修改模板表单验证规则
 const templateRules = {
   name: [
     { required: true, message: '请输入职位名称', trigger: 'blur' },
@@ -462,7 +463,18 @@ const templateRules = {
     { required: true, message: '请选择职位类型', trigger: 'change' }
   ],
   education: [
-    { required: true, message: '请选择学历要求', trigger: 'change' }
+    { required: true, message: '请选择学历要求', trigger: 'change' },
+    { 
+      validator: (rule, value, callback) => {
+        const validEducation = ['college', 'bachelor', 'master', 'phd']
+        if (!validEducation.includes(value)) {
+          callback(new Error('无效的学历要求'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'change'
+    }
   ]
 }
 
@@ -764,7 +776,7 @@ const resetTemplateForm = () => {
   templateForm.value = {
     name: '',
     type: '',
-    education: '',
+    education: 'bachelor', // 设置默认值为本科
     description: '',
     skills: []
   }
@@ -896,12 +908,40 @@ const resetEvaluation = () => {
 // 添加删除模板方法
 const handleDeleteTemplate = async (template) => {
   try {
-    // TODO: 实现删除模板的API调用
-    ElMessage.success('模板删除成功')
-    await fetchPositionTemplates()
+    // 添加确认对话框
+    await ElMessageBox.confirm(
+      `确定要删除职位模板"${template.name}"吗？`,
+      '提示',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+
+    // 调用删除 API
+    const response = await api.deletePosition(template.id)
+    
+    if (response.data.status === 200 || response.data.code === 200) {
+      ElMessage.success('删除成功')
+      // 从列表中移除该模板
+      const index = positionTemplates.value.findIndex(t => t.id === template.id)
+      if (index > -1) {
+        positionTemplates.value.splice(index, 1)
+      }
+      
+      // 如果删除的是当前选中的模板，清空选中状态
+      if (selectedTemplate.value === template.id) {
+        selectedTemplate.value = null
+      }
+    } else {
+      ElMessage.error(response.data.msg || response.data.message || '删除失败')
+    }
   } catch (error) {
-    console.error('删除模板失败:', error)
-    ElMessage.error('删除模板失败，请重试')
+    if (error !== 'cancel') {  // 忽略取消操作的错误
+      console.error('删除模板失败:', error)
+      ElMessage.error('删除失败，请重试')
+    }
   }
 }
 

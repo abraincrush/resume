@@ -1,9 +1,9 @@
 from backend import create_app, db
 from flask_migrate import Migrate
 from flask_cors import CORS
-from flask import jsonify, request
+from flask import jsonify, request, make_response
 from sqlalchemy import inspect
-from backend.models import Resume
+from backend.models import Resume, Position
 import json
 
 # 创建应用实例
@@ -161,6 +161,31 @@ def update_screening_result():
             'status': 500,
             'msg': f'更新失败: {str(e)}'
         })
+
+@app.route('/positions/<int:id>', methods=['DELETE'])
+def delete_position(id):
+    try:
+        position = Position.query.get(id)
+        if not position:
+            return jsonify({
+                'code': 404,
+                'message': '职位不存在'
+            }), 404
+            
+        db.session.delete(position)
+        db.session.commit()
+        
+        return jsonify({
+            'code': 200,
+            'message': '删除成功'
+        })
+    except Exception as e:
+        db.session.rollback()
+        print('删除职位失败:', str(e))
+        return jsonify({
+            'code': 500,
+            'message': f'删除失败: {str(e)}'
+        }), 500
 
 if __name__ == '__main__':
     # 在开发环境中运行
