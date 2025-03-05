@@ -1312,6 +1312,12 @@
       ElMessage.error('批量分析失败，请重试')
     }
   }
+  
+  // 计算进度百分比
+  const getProgressPercentage = (score) => {
+    if (!score || isNaN(score)) return 0
+    return Math.min(Math.max(Math.round(score * 10), 0), 100)
+  }
   </script>
   
   <style scoped>
