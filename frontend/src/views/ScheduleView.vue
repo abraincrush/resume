@@ -88,35 +88,79 @@
       </el-header>
 
       <el-main class="schedule-main">
-        <!-- 日历视图 -->
-        <div v-if="viewType === 'calendar'" class="calendar-view">
-          <div class="calendar-header">
-            <el-radio-group v-model="calendarView" size="small">
-              <el-radio-button value="month">月</el-radio-button>
-              <el-radio-button value="week">周</el-radio-button>
-              <el-radio-button value="day">日</el-radio-button>
-            </el-radio-group>
-          </div>
-          <el-calendar v-model="currentDate">
-            <template #dateCell="{ data }">
-              <div class="calendar-cell">
-                <p>{{ data.day.split('-').slice(2).join('') }}</p>
-                <div class="event-list">
-                  <div v-for="event in getEventsForDate(data.day)" 
-                       :key="event.id"
-                       class="event-item"
-                       :class="event.type"
-                       draggable="true"
-                       @dragstart="handleDragStart($event, event)"
-                       @dragend="handleDragEnd"
-                       @drop="handleDrop($event, data.day)">
-                    {{ event.title }}
+        <template v-if="viewType === 'calendar'">
+          <!-- 日历视图 -->
+          <div class="calendar-view">
+            <div class="calendar-header">
+              <el-radio-group v-model="calendarView" size="small">
+                <el-radio-button value="month">月</el-radio-button>
+                <el-radio-button value="week">周</el-radio-button>
+                <el-radio-button value="day">日</el-radio-button>
+              </el-radio-group>
+              
+              <div class="calendar-navigation">
+                <el-button-group>
+                  <el-button @click="goToPrevious">
+                    <el-icon><ArrowLeft /></el-icon>
+                  </el-button>
+                  <el-button @click="goToToday">今天</el-button>
+                  <el-button @click="goToNext">
+                    <el-icon><ArrowRight /></el-icon>
+                  </el-button>
+                </el-button-group>
+              </div>
+            </div>
+            <el-calendar v-model="currentDate">
+              <template #dateCell="{ data }">
+                <div class="calendar-cell">
+                  <p>{{ data.day.split('-').slice(2).join('') }}</p>
+                  <div class="event-list">
+                    <div v-for="event in getEventsForDate(data.day)" 
+                         :key="event.id"
+                         class="event-item"
+                         :class="event.type"
+                         draggable="true"
+                         @dragstart="handleDragStart($event, event)"
+                         @dragend="handleDragEnd"
+                         @drop="handleDrop($event, data.day)">
+                      {{ event.title }}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </template>
-          </el-calendar>
-        </div>
+              </template>
+            </el-calendar>
+          </div>
+
+          <!-- 添加日程统计卡片 -->
+          <div class="schedule-stats">
+            <el-row :gutter="20">
+              <el-col :span="6">
+                <el-card shadow="hover">
+                  <template #header>今日面试</template>
+                  <div class="stats-number">{{ todayInterviews.length }}</div>
+                </el-card>
+              </el-col>
+              <el-col :span="6">
+                <el-card shadow="hover">
+                  <template #header>本周会议</template>
+                  <div class="stats-number">{{ weeklyMeetings.length }}</div>
+                </el-card>
+              </el-col>
+              <el-col :span="6">
+                <el-card shadow="hover">
+                  <template #header>待处理</template>
+                  <div class="stats-number">{{ pendingEvents.length }}</div>
+                </el-card>
+              </el-col>
+              <el-col :span="6">
+                <el-card shadow="hover">
+                  <template #header>已完成</template>
+                  <div class="stats-number">{{ completedEvents.length }}</div>
+                </el-card>
+              </el-col>
+            </el-row>
+          </div>
+        </template>
 
         <!-- 备忘录视图 -->
         <div v-else class="memo-view">
@@ -233,7 +277,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Edit, Delete, Calendar, ArrowDown, Search } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete, Calendar, ArrowDown, Search, ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils/format'
 import api from '@/api'
 
@@ -475,6 +519,82 @@ const viewResumeDetail = (resume) => {
   // 可以打开新的对话框或跳转到详情页面
 }
 
+// 日期导航方法
+const goToPrevious = () => {
+  const date = new Date(currentDate.value)
+  if (calendarView.value === 'month') {
+    date.setMonth(date.getMonth() - 1)
+  } else if (calendarView.value === 'week') {
+    date.setDate(date.getDate() - 7)
+  } else {
+    date.setDate(date.getDate() - 1)
+  }
+  currentDate.value = date
+}
+
+const goToNext = () => {
+  const date = new Date(currentDate.value)
+  if (calendarView.value === 'month') {
+    date.setMonth(date.getMonth() + 1)
+  } else if (calendarView.value === 'week') {
+    date.setDate(date.getDate() + 7)
+  } else {
+    date.setDate(date.getDate() + 1)
+  }
+  currentDate.value = date
+}
+
+const goToToday = () => {
+  currentDate.value = new Date()
+}
+
+// 统计数据计算
+const todayInterviews = computed(() => {
+  const today = new Date().toDateString()
+  return events.value.filter(event => 
+    event.type === 'interview' && 
+    new Date(event.date).toDateString() === today
+  )
+})
+
+const weeklyMeetings = computed(() => {
+  const today = new Date()
+  const weekStart = new Date(today.setDate(today.getDate() - today.getDay()))
+  const weekEnd = new Date(today.setDate(today.getDate() - today.getDay() + 6))
+  
+  return events.value.filter(event => {
+    const eventDate = new Date(event.date)
+    return event.type === 'meeting' && 
+           eventDate >= weekStart && 
+           eventDate <= weekEnd
+  })
+})
+
+const pendingEvents = computed(() => {
+  return events.value.filter(event => !event.completed)
+})
+
+const completedEvents = computed(() => {
+  return events.value.filter(event => event.completed)
+})
+
+// 添加事件完成状态切换
+const toggleEventStatus = async (event) => {
+  try {
+    const updatedEvent = {
+      ...event,
+      completed: !event.completed
+    }
+    const response = await api.updateEvent(event.id, updatedEvent)
+    if (response.data.status === 200) {
+      ElMessage.success('状态更新成功')
+      fetchEvents()
+    }
+  } catch (error) {
+    ElMessage.error('更新失败，请重试')
+  }
+}
+
 onMounted(() => {
   fetchEvents()
   fetchResumes()
@@ -585,6 +705,12 @@ onMounted(() => {
   align-items: center;
 }
 
+.calendar-navigation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .schedule-aside {
   background-color: #fff;
   border-right: 1px solid #e6e6e6;
@@ -641,5 +767,39 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.schedule-stats {
+  margin-top: 20px;
+}
+
+.stats-number {
+  font-size: 24px;
+  font-weight: bold;
+  color: #409EFF;
+  text-align: center;
+}
+
+.completed {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+/* 添加响应式布局支持 */
+@media (max-width: 768px) {
+  .schedule-container {
+    flex-direction: column;
+  }
+  
+  .schedule-aside {
+    width: 100% !important;
+    height: auto;
+    border-right: none;
+    border-bottom: 1px solid #e6e6e6;
+  }
+  
+  .schedule-stats .el-col {
+    margin-bottom: 10px;
+  }
 }
 </style> 

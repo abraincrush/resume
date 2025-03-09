@@ -297,6 +297,16 @@
                       </div>
                     </div>
                   </el-card>
+
+                  <!-- 在评估结果展示区域添加保存按钮 -->
+                  <div class="evaluation-actions">
+                    <el-button 
+                      type="primary" 
+                      @click="handleEvaluationComplete(getCurrentEvaluation())"
+                      :loading="saving">
+                      保存评估结果
+                    </el-button>
+                  </div>
                 </div>
               </el-tab-pane>
             </el-tabs>
@@ -417,9 +427,11 @@ import { ElMessage, ElMessageBox, ElLoading } from 'element-plus'
 import { Plus, Search, Delete, Document, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled, Calendar } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils/format'
 import api from '@/api'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 
 const router = useRouter()
+const route = useRoute()
+const resumeId = route.params.id // 获取路由参数中的简历ID
 
 // 状态管理
 const searchQuery = ref('')
@@ -1045,83 +1057,92 @@ const navigateToSchedule = () => {
   router.push('/schedule')
 }
 
-// 将所有生命周期钩子放在setup函数的顶层
-onMounted(() => {
+// 添加保存评估结果的方法
+const saveEvaluationResult = async (evaluationData) => {
+  try {
+    const response = await fetch('/resume/save-evaluation', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        resumeId: resumeId,
+        evaluation: {
+          totalMatch: evaluationData.totalMatch,
+          educationStatus: evaluationData.educationStatus,
+          educationDetails: evaluationData.educationDetails,
+          skillsEvaluation: evaluationData.skillsEvaluation
+        }
+      })
+    });
+
+    const data = await response.json();
+    if (data.status === 200) {
+      ElMessage.success('评估结果保存成功');
+    } else {
+      ElMessage.error(data.msg || '保存失败');
+    }
+  } catch (error) {
+    console.error('保存评估结果失败:', error);
+    ElMessage.error('保存失败，请重试');
+  }
+}
+
+// 添加获取已保存评估结果的方法
+const getEvaluationResult = async () => {
+  try {
+    const response = await fetch(`/resume/evaluation/${resumeId}`);
+    const data = await response.json();
+    if (data.status === 200) {
+      // 使用已保存的评估结果更新界面
+      updateEvaluationDisplay(data.data);
+    }
+  } catch (error) {
+    console.error('获取评估结果失败:', error);
+  }
+}
+
+// 在评估完成时调用保存方法
+const handleEvaluationComplete = async () => {
+  saving.value = true
+  try {
+    await saveEvaluationResult(getCurrentEvaluation())
+  } finally {
+    saving.value = false
+  }
+}
+
+// 在组件挂载时获取已保存的评估结果
+onMounted(async () => {
   ignoreResizeObserverError()
   fetchResumeList()
   fetchPositionTemplates()
+  await getEvaluationResult()
 })
 
-// 修改 watch 函数，优化标签页切换监听
-watch(activeTab, (newTab, oldTab) => {
-  // 当从评估结果切换到模板标签页时，需要特殊处理
-  if (newTab === 'template' && oldTab === 'evaluation') {
-    // 先暂时清空评估结果，避免渲染问题
-    const tempResult = evaluationResult.value
-    const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
-    
-    // 暂时清空评估结果
-    evaluationResult.value = null
-    
-    // 使用更长的延迟确保组件有足够的时间重新渲染
-    nextTick(() => {
-      setTimeout(() => {
-        try {
-          // 在触发 resize 事件前，先临时禁用 ResizeObserver
-          const originalResizeObserver = window.ResizeObserver
-          window.ResizeObserver = class MockResizeObserver {
-            constructor(callback) {
-              this.callback = callback
-            }
-            observe() {}
-            unobserve() {}
-            disconnect() {}
-          }
-          
-          // 触发 resize 事件
-          window.dispatchEvent(new Event('resize'))
-          
-          // 恢复 ResizeObserver
-          setTimeout(() => {
-            window.ResizeObserver = originalResizeObserver
-            
-            // 将评估结果保存到历史记录
-            if (tempResult) {
-              evaluationHistory.value.set(historyKey, tempResult)
-            }
-          }, 100)
-        } catch (e) {
-          console.log('忽略布局更新错误:', e)
-          
-          // 确保即使出错也能恢复历史记录
-          if (tempResult) {
-            evaluationHistory.value.set(historyKey, tempResult)
-          }
-        }
-      }, 500)
-    })
-  } else if (newTab === 'evaluation' && oldTab === 'template') {
-    // 从模板标签页切换到评估结果标签页时，需要恢复评估结果
-    const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
-    if (evaluationHistory.value.has(historyKey) && !evaluationResult.value) {
-      // 恢复评估结果
-      nextTick(() => {
-        evaluationResult.value = evaluationHistory.value.get(historyKey)
-        
-        // 确保组件渲染完成后触发布局更新
-        nextTick(() => {
-          setTimeout(() => {
-            try {
-              window.dispatchEvent(new Event('resize'))
-            } catch (e) {
-              console.log('忽略 resize 事件错误')
-            }
-          }, 300)
-        })
-      })
-    }
+// 更新评估显示的方法
+const updateEvaluationDisplay = (evaluationData) => {
+  // 根据你的界面结构更新显示
+  if (evaluationData) {
+    totalMatch.value = evaluationData.totalMatch;
+    educationStatus.value = evaluationData.educationStatus;
+    educationDetails.value = evaluationData.educationDetails;
+    skillsEvaluation.value = evaluationData.skillsEvaluation;
   }
-})
+}
+
+// 添加保存状态
+const saving = ref(false)
+
+// 获取当前评估数据
+const getCurrentEvaluation = () => {
+  return {
+    totalMatch: totalMatch.value,
+    educationStatus: educationStatus.value,
+    educationDetails: educationDetails.value,
+    skillsEvaluation: skillsEvaluation.value
+  }
+}
 </script>
 
 <style scoped>
@@ -1666,5 +1687,10 @@ watch(activeTab, (newTab, oldTab) => {
 
 :deep(.el-table .el-table__row:hover) {
   cursor: pointer;
+}
+
+.evaluation-actions {
+  margin-top: 20px;
+  text-align: right;
 }
 </style> 

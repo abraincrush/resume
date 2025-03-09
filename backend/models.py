@@ -58,6 +58,9 @@ class Resume(db.Model, BaseModel):
     status = db.Column(db.String(20), default='pending')  # 简历状态：pending-待初筛，passed-已通过，failed-未通过
     screening_time = db.Column(db.DateTime)  # 初筛时间
     screening_result = db.Column(db.JSON)  # 初筛结果，包含教育背景匹配、工作经验匹配等信息
+    evaluation = db.Column(db.Text)  # 存储评估结果（JSON字符串）
+    evaluation_date = db.Column(db.DateTime)  # 评估日期
+    evaluation_status = db.Column(db.String(20))  # 评估状态
     
     def to_dict(self):
         return {

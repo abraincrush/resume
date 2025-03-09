@@ -238,6 +238,81 @@ def delete_event(event_id):
         'message': 'Event not found'
     }), 404
 
+@app.route('/resume/save-evaluation', methods=['POST'])
+def save_evaluation():
+    try:
+        data = request.get_json()
+        resume_id = data.get('resumeId')
+        evaluation = data.get('evaluation')
+        
+        resume = Resume.query.get(resume_id)
+        if not resume:
+            return jsonify({
+                'status': 404,
+                'msg': '简历不存在'
+            })
+        
+        # 构建评估数据结构
+        evaluation_data = {
+            'totalMatch': evaluation.get('totalMatch', 0),  # 总体匹配度
+            'educationEvaluation': {  # 教育背景评估
+                'status': evaluation.get('educationStatus', ''),
+                'details': evaluation.get('educationDetails', '')
+            },
+            'skillsEvaluation': evaluation.get('skillsEvaluation', []),  # 技能评估列表
+            'evaluationDate': datetime.now().isoformat()  # 评估时间
+        }
+        
+        # 将评估结果转换为 JSON 字符串并保存
+        resume.evaluation = json.dumps(evaluation_data, ensure_ascii=False)
+        resume.evaluation_date = datetime.now()
+        resume.evaluation_status = 'completed'
+        
+        db.session.commit()
+        
+        return jsonify({
+            'status': 200,
+            'msg': '评估结果保存成功',
+            'data': resume.to_dict()
+        })
+    except Exception as e:
+        db.session.rollback()
+        print('保存评估结果失败:', str(e))
+        return jsonify({
+            'status': 500,
+            'msg': f'保存失败: {str(e)}'
+        })
+
+@app.route('/resume/evaluation/<int:resume_id>', methods=['GET'])
+def get_evaluation(resume_id):
+    try:
+        resume = Resume.query.get(resume_id)
+        if not resume:
+            return jsonify({
+                'status': 404,
+                'msg': '简历不存在'
+            })
+            
+        if not resume.evaluation:
+            return jsonify({
+                'status': 404,
+                'msg': '暂无评估结果'
+            })
+            
+        evaluation_data = json.loads(resume.evaluation)
+        
+        return jsonify({
+            'status': 200,
+            'msg': '获取成功',
+            'data': evaluation_data
+        })
+    except Exception as e:
+        print('获取评估结果失败:', str(e))
+        return jsonify({
+            'status': 500,
+            'msg': f'获取失败: {str(e)}'
+        })
+
 if __name__ == '__main__':
     # 在开发环境中运行
     app.run(
