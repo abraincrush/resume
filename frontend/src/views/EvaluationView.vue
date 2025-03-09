@@ -431,7 +431,10 @@ import { useRouter, useRoute } from 'vue-router'
 
 const router = useRouter()
 const route = useRoute()
-const resumeId = route.params.id // 获取路由参数中的简历ID
+
+// 获取路由参数
+const resumeId = ref(route.query.resumeId)
+const fromScreening = ref(route.query.fromScreening === 'true')
 
 // 状态管理
 const searchQuery = ref('')
@@ -694,14 +697,14 @@ const removeSkill = (index) => {
 const fetchResumeList = async () => {
   try {
     const response = await api.getResumeList()
-    if (response.data.status === 200 || response.data.code === 200) {
+    if (response.data.status === 200) {
       resumes.value = response.data.data
     } else {
-      ElMessage.error(response.data.msg || response.data.message || '获取简历列表失败')
+      throw new Error(response.data.msg || '获取简历列表失败')
     }
   } catch (error) {
     console.error('获取简历列表失败:', error)
-    ElMessage.error(error.response?.data?.msg || error.response?.data?.message || '获取简历列表失败，请重试')
+    ElMessage.error('获取简历列表失败，请重试')
   }
 }
 
@@ -1114,10 +1117,34 @@ const handleEvaluationComplete = async () => {
 
 // 在组件挂载时获取已保存的评估结果
 onMounted(async () => {
-  ignoreResizeObserverError()
-  fetchResumeList()
-  fetchPositionTemplates()
-  await getEvaluationResult()
+  if (fromScreening.value && resumeId.value) {
+    try {
+      // 获取简历信息
+      const response = await api.getResumeDetail(resumeId.value)
+      if (response.data.status === 200) {
+        // 更新待分析简历列表
+        if (resumes.value) {
+          resumes.value = [...resumes.value, response.data.data]
+        } else {
+          resumes.value = [response.data.data]
+        }
+        
+        // 自动选中该简历
+        selectedResumeId.value = response.data.data.id
+        evaluationResult.value = response.data.data.evaluation_result
+        
+        ElMessage.success('简历已添加到待分析列表')
+      } else {
+        ElMessage.error(response.data.msg || '获取简历信息失败')
+      }
+    } catch (error) {
+      console.error('获取简历信息失败:', error)
+      ElMessage.error('获取简历信息失败，请重试')
+    }
+  }
+  
+  // 获取所有简历列表
+  await fetchResumeList()
 })
 
 // 更新评估显示的方法

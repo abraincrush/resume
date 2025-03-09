@@ -7,6 +7,7 @@ from backend.models import Resume, Position
 import json
 from datetime import datetime
 import uuid
+import os
 
 # 创建应用实例
 app = create_app()
@@ -311,6 +312,94 @@ def get_evaluation(resume_id):
         return jsonify({
             'status': 500,
             'msg': f'获取失败: {str(e)}'
+        })
+
+@app.route('/resume/<int:resume_id>', methods=['DELETE'])
+def delete_resume(resume_id):
+    try:
+        resume = Resume.query.get(resume_id)
+        if not resume:
+            return jsonify({
+                'status': 404,
+                'msg': '简历不存在'
+            })
+            
+        # 删除文件
+        if resume.file_path and os.path.exists(resume.file_path):
+            os.remove(resume.file_path)
+            
+        # 从数据库中删除记录
+        db.session.delete(resume)
+        db.session.commit()
+        
+        return jsonify({
+            'status': 200,
+            'msg': '删除成功'
+        })
+    except Exception as e:
+        db.session.rollback()
+        print('删除简历失败:', str(e))
+        return jsonify({
+            'status': 500,
+            'msg': f'删除失败: {str(e)}'
+        })
+
+@app.route('/resume/<int:resume_id>/status', methods=['PUT'])
+def update_resume_status(resume_id):
+    try:
+        data = request.get_json()
+        new_status = data.get('status')
+        
+        resume = Resume.query.get(resume_id)
+        if not resume:
+            return jsonify({
+                'status': 404,
+                'msg': '简历不存在'
+            })
+            
+        resume.status = new_status
+        db.session.commit()
+        
+        return jsonify({
+            'status': 200,
+            'msg': '状态更新成功'
+        })
+    except Exception as e:
+        db.session.rollback()
+        print('更新状态失败:', str(e))
+        return jsonify({
+            'status': 500,
+            'msg': f'更新失败: {str(e)}'
+        })
+
+@app.route('/resume/screen/', methods=['POST'])
+def screen_resume():
+    try:
+        data = request.get_json()
+        resume_id = data.get('resumeId')
+        requirements = data.get('requirements', {})
+        
+        # 获取简历内容
+        resume = Resume.query.get(resume_id)
+        if not resume:
+            return jsonify({
+                'status': 404,
+                'msg': '简历不存在'
+            })
+            
+        # 调用模型进行初筛
+        response = call_screening_model(resume.content, requirements)
+        
+        return jsonify({
+            'status': 200,
+            'msg': '初筛成功',
+            'output': response  # 直接返回模型的输出
+        })
+    except Exception as e:
+        print('初筛失败:', str(e))
+        return jsonify({
+            'status': 500,
+            'msg': f'初筛失败: {str(e)}'
         })
 
 if __name__ == '__main__':
