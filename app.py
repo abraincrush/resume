@@ -5,6 +5,8 @@ from flask import jsonify, request, make_response
 from sqlalchemy import inspect
 from backend.models import Resume, Position
 import json
+from datetime import datetime
+import uuid
 
 # 创建应用实例
 app = create_app()
@@ -22,6 +24,9 @@ CORS(app, resources={
 
 # 初始化数据库迁移
 migrate = Migrate(app, db)
+
+# 模拟数据存储
+events = []
 
 def check_and_add_analysis_column():
     inspector = inspect(db.engine)
@@ -186,6 +191,52 @@ def delete_position(id):
             'code': 500,
             'message': f'删除失败: {str(e)}'
         }), 500
+
+@app.route('/schedule/events', methods=['GET'])
+def get_events():
+    return jsonify({
+        'status': 200,
+        'data': events
+    })
+
+@app.route('/schedule/events', methods=['POST'])
+def create_event():
+    event = request.json
+    event['id'] = str(uuid.uuid4())
+    events.append(event)
+    return jsonify({
+        'status': 200,
+        'data': event
+    })
+
+@app.route('/schedule/events/<event_id>', methods=['PUT'])
+def update_event(event_id):
+    event = request.json
+    for i, e in enumerate(events):
+        if e['id'] == event_id:
+            events[i] = {**e, **event}
+            return jsonify({
+                'status': 200,
+                'data': events[i]
+            })
+    return jsonify({
+        'status': 404,
+        'message': 'Event not found'
+    }), 404
+
+@app.route('/schedule/events/<event_id>', methods=['DELETE'])
+def delete_event(event_id):
+    for i, event in enumerate(events):
+        if event['id'] == event_id:
+            del events[i]
+            return jsonify({
+                'status': 200,
+                'message': 'Event deleted successfully'
+            })
+    return jsonify({
+        'status': 404,
+        'message': 'Event not found'
+    }), 404
 
 if __name__ == '__main__':
     # 在开发环境中运行

@@ -86,22 +86,22 @@ const api = {
 
   // 获取事件列表
   getEvents() {
-    return axios.get('/schedule/events')
+    return axios.get(`${base.baseUrl}/schedule/events`)
   },
   
   // 创建事件
   createEvent(data) {
-    return axios.post('/schedule/events', data)
+    return axios.post(`${base.baseUrl}/schedule/events`, data)
   },
   
   // 更新事件
   updateEvent(id, data) {
-    return axios.put(`/schedule/events/${id}`, data)
+    return axios.put(`${base.baseUrl}/schedule/events/${id}`, data)
   },
   
   // 删除事件
   deleteEvent(id) {
-    return axios.delete(`/schedule/events/${id}`)
+    return axios.delete(`${base.baseUrl}/schedule/events/${id}`)
   }
 }
 
