@@ -16,6 +16,9 @@
             <el-button type="primary" @click="$router.push('/evaluation')">
               <el-icon><Document /></el-icon>简历评估
             </el-button>
+            <el-button type="primary" @click="$router.push('/schedule')">
+              <el-icon><Calendar /></el-icon>日程管理
+            </el-button>
           </div>
         </div>
         <div class="header-right">
@@ -92,6 +95,9 @@
                         <el-button type="primary" size="small" @click="handleAnalyze(resume)">
                           分析
                         </el-button>
+                        <el-button type="danger" size="small" @click="handleDelete(resume)">
+                          删除
+                        </el-button>
                       </div>
                     </div>
                   </el-card>
@@ -117,10 +123,15 @@
                         <p>{{ resume.position }}</p>
                         <p class="resume-date">{{ formatDate(resume.createTime) }}</p>
                       </div>
-                      <div class="resume-score" v-if="resume.score">
-                        <el-tag :type="getScoreType(resume.score)">
-                          {{ resume.score }}分
-                        </el-tag>
+                      <div class="resume-actions">
+                        <div class="resume-score" v-if="resume.score">
+                          <el-tag :type="getScoreType(resume.score)">
+                            {{ resume.score }}分
+                          </el-tag>
+                        </div>
+                        <el-button type="danger" size="small" @click.stop="handleDelete(resume)">
+                          删除
+                        </el-button>
                       </div>
                     </div>
                   </el-card>
@@ -148,6 +159,12 @@
                           <el-button type="primary" @click="handleReEvaluate">
                             <el-icon><RefreshRight /></el-icon>重新评估
                           </el-button>
+                          <el-button type="success" @click="handleScheduleInterview">
+                            <el-icon><Calendar /></el-icon>安排面试
+                          </el-button>
+                          <el-button type="danger" @click="handleDeleteResume">
+                            <el-icon><Delete /></el-icon>删除
+                          </el-button>
                         </div>
                       </div>
                       
@@ -165,7 +182,7 @@
                             <div class="score-content">
                               <el-progress
                                 type="dashboard"
-                                :percentage="selectedResume.score * 10"
+                                :percentage="getProgressPercentage(selectedResume.score * 10)"
                                 :color="getScoreColor"
                               />
                               <div class="score-detail">
@@ -592,8 +609,8 @@
   
   <script setup>
   import { ref, computed, onMounted } from 'vue'
-  import { ElMessage, ElLoading } from 'element-plus'
-  import { Plus, Search, UploadFilled, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled, Delete, Document } from '@element-plus/icons-vue'
+  import { ElMessage, ElMessageBox } from 'element-plus'
+  import { Plus, Search, UploadFilled, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled, Delete, Document, Calendar } from '@element-plus/icons-vue'
   import { formatDate } from '@/utils/format'
   import api from '@/api'
   import base from '@/api/base'
@@ -885,7 +902,20 @@
   const positionRules = {
     name: [{ required: true, message: '请输入职位名称', trigger: 'blur' }],
     type: [{ required: true, message: '请选择职位类型', trigger: 'change' }],
-    education: [{ required: true, message: '请选择学历要求', trigger: 'change' }]
+    education: [
+      { required: true, message: '请选择学历要求', trigger: 'change' },
+      { 
+        validator: (rule, value, callback) => {
+          const validEducation = ['college', 'bachelor', 'master', 'phd']
+          if (!validEducation.includes(value)) {
+            callback(new Error('无效的学历要求'))
+          } else {
+            callback()
+          }
+        },
+        trigger: 'change'
+      }
+    ]
   }
   
   // 常用技能列表
@@ -1288,6 +1318,70 @@
       ElMessage.success('所有简历分析完成')
     } catch (error) {
       ElMessage.error('批量分析失败，请重试')
+    }
+  }
+  
+  // 计算进度百分比
+  const getProgressPercentage = (score) => {
+    if (!score || isNaN(score)) return 0
+    return Math.min(Math.max(Math.round(score * 10), 0), 100)
+  }
+  
+  // 修改删除方法
+  const handleDelete = async (resume) => {
+    try {
+      await ElMessageBox.confirm(
+        `确定要删除简历"${resume.name}"吗？`,
+        '提示',
+        {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          type: 'warning'
+        }
+      )
+      
+      const response = await fetch(`http://127.0.0.1:5000/resume/${resume.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      })
+      
+      const data = await response.json()
+      
+      if (data.status === 200) {
+        ElMessage.success('删除成功')
+        
+        // 更新页面上的简历列表
+        if (pendingResumes.value) {
+          pendingResumes.value = pendingResumes.value.filter(r => r.id !== resume.id)
+        }
+        
+        // 更新已分析的简历列表
+        if (mockResumes) {
+          const index = mockResumes.findIndex(r => r.id === resume.id)
+          if (index !== -1) {
+            mockResumes.splice(index, 1)
+          }
+        }
+        
+        // 如果删除的是当前选中的简历，清空选中状态
+        if (selectedResumeId.value === resume.id) {
+          selectedResumeId.value = null
+          selectedResume.value = null
+        }
+        
+        // 刷新简历列表
+        await fetchResumeList()
+        
+      } else {
+        ElMessage.error(data.msg || '删除失败')
+      }
+    } catch (error) {
+      if (error !== 'cancel') {  // 忽略取消操作的错误
+        console.error('删除简历失败:', error)
+        ElMessage.error('删除失败，请重试')
+      }
     }
   }
   </script>
@@ -1727,6 +1821,16 @@
   
   .nav-menu {
     margin-left: 20px;
+  }
+  
+  /* 添加删除按钮的悬停效果 */
+  .el-button--danger:hover {
+    opacity: 0.9;
+  }
+  
+  /* 确保点击删除按钮时不会触发卡片的点击事件 */
+  .resume-actions .el-button {
+    z-index: 1;
   }
   </style>
   

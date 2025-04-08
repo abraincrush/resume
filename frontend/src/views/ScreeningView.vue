@@ -83,10 +83,19 @@
                   <el-card shadow="hover">
                     <div class="resume-card-content">
                       <div class="resume-info">
-                        <h3>{{ resume.name }}</h3>
-                        <p class="resume-date">初筛时间：{{ formatDate(resume.screening_time) }}</p>
+                        <h4>{{ resume.name }}</h4>
+                        <p class="resume-date">上传时间：{{ formatDate(resume.create_time) }}</p>
+                        <p class="status-text">未通过</p>
                       </div>
-                      <el-tag size="small" type="danger">未通过</el-tag>
+                      <div class="resume-actions">
+                        <el-button 
+                          type="primary" 
+                          size="small" 
+                          @click="handleStartAnalysis(resume)"
+                        >
+                          开始分析
+                        </el-button>
+                      </div>
                     </div>
                   </el-card>
                 </div>
@@ -253,12 +262,13 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElLoading } from 'element-plus'
 import { Plus, Search, UploadFilled } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils/format'
 import api from '@/api'
 import base from '@/api/base'
 import ScreeningDialog from '@/components/ScreeningDialog.vue'
+import { useRouter } from 'vue-router'
 
 // 状态管理
 const searchQuery = ref('')
@@ -273,6 +283,15 @@ const activeTab = ref('pending')
 const uploadStatus = ref({
   uploading: false,
   progress: 0
+})
+
+const router = useRouter()
+
+// 添加初筛表单数据
+const screeningForm = ref({
+  education: 'bachelor',
+  experience: '0',
+  customRequirements: []
 })
 
 // 计算属性：过滤后的简历列表
@@ -383,9 +402,68 @@ const beforeUpload = (file) => {
   return true
 }
 
-const handleScreen = () => {
-  if (!selectedResume.value) return
-  showScreeningDialog.value = true
+// 处理初筛结果
+const handleScreeningResult = (response) => {
+  try {
+    console.log('开始解析初筛结果:', response)
+    
+    // 检查响应数据
+    if (!response?.data) {
+      throw new Error('返回数据格式错误')
+    }
+
+    // 如果 response.data 是字符串，尝试解析它
+    let data = response.data
+    if (typeof data === 'string') {
+      try {
+        data = JSON.parse(data)
+      } catch (e) {
+        console.error('解析响应数据失败:', e)
+        throw new Error('解析响应数据失败')
+      }
+    }
+
+    console.log('解析后的数据:', data)
+
+    // 直接使用 data.data 中的结果
+    const result = data.data
+    if (!result || typeof result.passed === 'undefined') {
+      throw new Error('初筛结果格式错误')
+    }
+
+    console.log('最终解析结果:', result)
+
+    return {
+      passed: result.passed,
+      screening_result: {
+        passed: result.passed,
+        education_match: result.education_match || false,
+        experience_match: result.experience_match || false,
+        custom_requirements_match: result.custom_requirements_match || [],
+        overall_reason: result.overall_reason || '未提供原因'
+      },
+      screening_time: new Date().toISOString()
+    }
+  } catch (error) {
+    console.error('解析初筛结果失败:', error)
+    throw new Error('解析初筛结果失败')
+  }
+}
+
+// 修改初筛处理函数
+const handleScreen = async () => {
+  if (!selectedResume.value) {
+    ElMessage.warning('请先选择简历')
+    return
+  }
+
+  try {
+    // 先显示初筛对话框，让用户填写要求
+    showScreeningDialog.value = true
+  } catch (error) {
+    console.error('初筛失败:', error)
+    ElMessage.error(error.message || '初筛过程出错')
+  }
 }
 
 const handleRescreen = () => {
@@ -393,55 +471,72 @@ const handleRescreen = () => {
   showScreeningDialog.value = true
 }
 
+// 修改初筛确认处理函数
 const handleScreeningConfirm = async (requirements) => {
+  const loading = ElLoading.service({
+    text: '正在进行初筛...'
+  })
+
   try {
-    ElMessage.info('正在进行初筛分析...')
-    const response = await api.screenResume(selectedResumeId.value, requirements)
-    
-    if (response.data.status === 200) {
-      const screeningResult = response.data.data
+    // 检查参数
+    if (!selectedResume.value || !selectedResume.value.id) {
+      throw new Error('请先选择简历')
+    }
+
+    if (!requirements || !requirements.education || requirements.experience === undefined) {
+      throw new Error('请填写完整的初筛要求')
+    }
+
+    console.log('发送初筛请求:', {
+      resumeId: selectedResume.value.id,
+      requirements: requirements
+    })
+
+    const response = await api.screenResume({
+      resumeId: selectedResume.value.id,
+      requirements: {
+        education: requirements.education,
+        experience: requirements.experience,
+        customRequirements: requirements.customRequirements || []
+      }
+    })
+
+    console.log('收到初筛响应:', response)
+
+    if (response.status === 200) {
+      // 处理初筛结果
+      const screeningResult = handleScreeningResult(response)
       
-      // 保存初筛结果到数据库
-      try {
-        const saveResponse = await api.saveScreeningResult(selectedResumeId.value, screeningResult)
+      // 更新简历状态
+      const updateResponse = await api.updateResumeStatus({
+        resumeId: selectedResume.value.id,
+        status: screeningResult.passed ? 'passed' : 'failed',
+        screeningResult: screeningResult.screening_result
+      })
+
+      if (updateResponse.data.status === 200) {
+        ElMessage.success(screeningResult.passed ? '初筛通过' : '初筛未通过')
+        // 重新获取简历列表以更新状态
+        await fetchResumeList()
         
-        if (saveResponse.data.status === 200) {
-          // 更新当前选中简历的状态和筛选结果
-          const currentResume = resumes.value.find(r => r.id === selectedResumeId.value)
-          if (currentResume) {
-            currentResume.status = screeningResult.passed ? 'passed' : 'failed'
-            currentResume.screening_time = saveResponse.data.data.screening_time
-            currentResume.screening_result = screeningResult
-          }
-          
-          if (screeningResult.passed) {
-            ElMessage.success('初筛通过')
-            // 自动切换到已通过标签页
-            activeTab.value = 'passed'
-          } else {
-            ElMessage.warning(`初筛未通过：${screeningResult.overall_reason || '不符合要求'}`)
-            // 自动切换到未通过标签页
-            activeTab.value = 'failed'
-          }
-        } else {
-          ElMessage.error(saveResponse.data.msg || '初筛结果保存失败')
-        }
-      } catch (saveError) {
-        console.error('保存初筛结果失败:', saveError)
-        ElMessage.error('初筛结果保存失败，请重试')
-        return
+        // 根据结果切换标签页
+        activeTab.value = screeningResult.passed ? 'passed' : 'failed'
+      } else {
+        throw new Error(updateResponse.data.msg || '更新简历状态失败')
       }
     } else {
-      ElMessage.error(response.data.msg || '初筛失败')
+      throw new Error(response.data.msg || '初筛失败')
     }
   } catch (error) {
     console.error('初筛失败:', error)
-    ElMessage.error(error.response?.data?.msg || '初筛过程出错')
+    ElMessage.error(error.message || '初筛过程出错')
   } finally {
+    loading.close()
     showScreeningDialog.value = false
   }
 }
 
+// 添加初筛取消处理函数
 const handleScreeningCancel = () => {
   showScreeningDialog.value = false
 }
@@ -465,6 +560,41 @@ const fetchResumeList = async () => {
 onMounted(() => {
   fetchResumeList()
 })
+
+// 处理开始分析
+const handleStartAnalysis = async (resume) => {
+  try {
+    // 使用 api 更新简历状态
+    const response = await api.updateResumeStatus({
+      resumeId: resume.id,
+      status: 'pending_analysis',
+      screeningResult: null
+    })
+
+    if (response.data.status === 200) {
+      ElMessage.success('已加入待分析列表')
+      
+      // 更新本地列表
+      await fetchResumeList()
+      
+      // 跳转到评估页面
+      router.push({
+        name: 'evaluation',  // 使用命名路由
+        params: { 
+          resumeId: resume.id 
+        },
+        query: { 
+          fromScreening: 'true'
+        }
+      })
+    } else {
+      ElMessage.error(response.data.msg || '操作失败')
+    }
+  } catch (error) {
+    console.error('操作失败:', error)
+    ElMessage.error('操作失败，请重试')
+  }
+}
 </script>
 
 <style scoped>
@@ -519,15 +649,37 @@ onMounted(() => {
   align-items: center;
 }
 
+.resume-info {
+  flex: 1;
+}
+
 .resume-info h3 {
   margin: 0 0 8px;
   font-size: 16px;
   color: #303133;
 }
 
+.resume-info h4 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: #303133;
+}
+
 .resume-date {
+  margin: 0 0 4px;
   font-size: 12px;
   color: #909399;
+}
+
+.status-text {
+  margin: 0;
+  font-size: 13px;
+  color: #f56c6c;
+}
+
+.resume-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .screening-main {
@@ -644,5 +796,22 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 12px;
   padding-top: 20px;
+}
+
+/* 添加一些动画效果 */
+.resume-item {
+  transition: transform 0.3s ease;
+}
+
+.resume-item:hover {
+  transform: translateY(-2px);
+}
+
+.el-button {
+  transition: all 0.3s ease;
+}
+
+.el-button:hover {
+  transform: scale(1.05);
 }
 </style> 

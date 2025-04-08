@@ -26,6 +26,11 @@ const api = {
     return axios.get(`${base.baseUrl}${base.positions}`)
   },
 
+  // 删除职位
+  deletePosition(id) {
+    return axios.delete(`${base.baseUrl}${base.positions}/${id}`)
+  },
+
   /**
    * 简历相关接口
    */
@@ -56,11 +61,8 @@ const api = {
   },
 
   // 简历初筛
-  screenResume(resumeId, requirements) {
-    return axios.post(`${base.baseUrl}/resume/screen/`, {
-      resumeId,
-      requirements
-    })
+  screenResume(data) {
+    return axios.post(`${base.baseUrl}/resume/screen/`, data)
   },
 
   // 保存初筛结果
@@ -77,6 +79,39 @@ const api = {
       resumeId,
       positionId
     })
+  },
+
+  // 获取事件列表
+  getEvents() {
+    return axios.get(`${base.baseUrl}/schedule/events`)
+  },
+  
+  // 创建事件
+  createEvent(data) {
+    return axios.post(`${base.baseUrl}/schedule/events`, data)
+  },
+  
+  // 更新事件
+  updateEvent(id, data) {
+    return axios.put(`${base.baseUrl}/schedule/events/${id}`, data)
+  },
+  
+  // 删除事件
+  deleteEvent(id) {
+    return axios.delete(`${base.baseUrl}/schedule/events/${id}`)
+  },
+
+  // 更新简历状态
+  updateResumeStatus(data) {
+    return axios.put(`${base.baseUrl}/resume/${data.resumeId}/status`, {
+      status: data.status,
+      screeningResult: data.screeningResult
+    })
+  },
+
+  // 获取简历详情
+  getResumeDetail(resumeId) {
+    return axios.get(`${base.baseUrl}/resume/${resumeId}`)
   }
 }
 

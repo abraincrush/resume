@@ -149,6 +149,7 @@
 <script setup>
 import { Bell, SwitchButton, Search } from '@element-plus/icons-vue'
 import { ref, computed } from 'vue'
+import { ElMessageBox } from 'element-plus'
 
 const searchQuery = ref('')
 const resumes = ref([
@@ -285,6 +286,43 @@ const evaluateResume = (resume) => {
     alert('评估请求失败');
   });
 };
+
+// 添加删除方法
+const handleDelete = async (resume) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除简历"${resume.name}"吗？`,
+      '提示',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+    
+    const response = await fetch(`/resume/${resume.id}`, {
+      method: 'DELETE'
+    })
+    const data = await response.json()
+    
+    if (data.status === 200) {
+      ElMessage.success('删除成功')
+      // 从列表中移除该简历
+      if (resume.status === 'pending') {
+        resumes.value = resumes.value.filter(r => r.id !== resume.id)
+      } else {
+        resumes.value = resumes.value.filter(r => r.id !== resume.id)
+      }
+    } else {
+      ElMessage.error(data.msg || '删除失败')
+    }
+  } catch (error) {
+    if (error !== 'cancel') {  // 忽略取消操作的错误
+      console.error('删除简历失败:', error)
+      ElMessage.error('删除失败，请重试')
+    }
+  }
+}
 
 </script>
 
@@ -769,5 +807,24 @@ ul {
   }
 }
 
+.resume-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.resume-item {
+  /* 添加鼠标悬停效果 */
+  &:hover {
+    .resume-actions {
+      opacity: 1;
+    }
+  }
+}
+
+.resume-actions {
+  /* 默认隐藏删除按钮 */
+  opacity: 0;
+  transition: opacity 0.3s;
+}
 
 </style>

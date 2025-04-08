@@ -5,6 +5,11 @@
       <div class="header-left">
         <h1 class="app-title">简历评估</h1>
       </div>
+      <div class="header-right">
+        <el-button type="primary" @click="navigateToSchedule">
+          <el-icon><Calendar /></el-icon>日程管理
+        </el-button>
+      </div>
     </el-header>
 
     <!-- 步骤指引 -->
@@ -285,6 +290,16 @@
                       </div>
                     </div>
                   </el-card>
+
+                  <!-- 在评估结果展示区域添加保存按钮 -->
+                  <div class="evaluation-actions">
+                    <el-button 
+                      type="primary" 
+                      @click="handleEvaluationComplete(getCurrentEvaluation())"
+                      :loading="saving">
+                      保存评估结果
+                    </el-button>
+                  </div>
                 </div>
               </el-tab-pane>
             </el-tabs>
@@ -348,8 +363,10 @@
           </el-select>
         </el-form-item>
         
+        <!-- 修改学历要求选择器 -->
         <el-form-item label="学历要求" prop="education">
           <el-select v-model="templateForm.education" placeholder="请选择学历要求" class="full-width">
+            <!-- 移除 "不限" 选项 -->
             <el-option label="大专" value="college" />
             <el-option label="本科" value="bachelor" />
             <el-option label="硕士" value="master" />
@@ -419,10 +436,18 @@
 
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
-import { ElMessage, ElLoading } from 'element-plus'
-import { Plus, Search, Delete, Document, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox, ElLoading } from 'element-plus'
+import { Plus, Search, Delete, Document, Download, RefreshRight, QuestionFilled, CircleCheckFilled, WarningFilled, Calendar } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils/format'
 import api from '@/api'
+import { useRouter, useRoute } from 'vue-router'
+
+const router = useRouter()
+const route = useRoute()
+
+// 获取路由参数
+const resumeId = ref(route.query.resumeId)
+const fromScreening = ref(route.query.fromScreening === 'true')
 
 // 状态管理
 const searchQuery = ref('')
@@ -459,12 +484,12 @@ const showEvaluationTab = computed(() => {
 const templateForm = ref({
   name: '',
   type: '',
-  education: '',
+  education: 'bachelor', // 设置默认值为本科
   description: '',
   skills: []
 })
 
-// 模板表单验证规则
+// 修改模板表单验证规则
 const templateRules = {
   name: [
     { required: true, message: '请输入职位名称', trigger: 'blur' },
@@ -477,9 +502,9 @@ const templateRules = {
     { required: true, message: '请选择学历要求', trigger: 'change' },
     { 
       validator: (rule, value, callback) => {
-        const validValues = ['college', 'bachelor', 'master', 'phd']
-        if (!validValues.includes(value)) {
-          callback(new Error('请选择有效的学历要求'))
+        const validEducation = ['college', 'bachelor', 'master', 'phd']
+        if (!validEducation.includes(value)) {
+          callback(new Error('无效的学历要求'))
         } else {
           callback()
         }
@@ -685,14 +710,14 @@ const removeSkill = (index) => {
 const fetchResumeList = async () => {
   try {
     const response = await api.getResumeList()
-    if (response.data.status === 200 || response.data.code === 200) {
+    if (response.data.status === 200) {
       resumes.value = response.data.data
     } else {
-      ElMessage.error(response.data.msg || response.data.message || '获取简历列表失败')
+      throw new Error(response.data.msg || '获取简历列表失败')
     }
   } catch (error) {
     console.error('获取简历列表失败:', error)
-    ElMessage.error(error.response?.data?.msg || error.response?.data?.message || '获取简历列表失败，请重试')
+    ElMessage.error('获取简历列表失败，请重试')
   }
 }
 
@@ -800,7 +825,7 @@ const resetTemplateForm = () => {
   templateForm.value = {
     name: '',
     type: '',
-    education: '',
+    education: 'bachelor', // 设置默认值为本科
     description: '',
     skills: []
   }
@@ -932,12 +957,40 @@ const resetEvaluation = () => {
 // 添加删除模板方法
 const handleDeleteTemplate = async (template) => {
   try {
-    // TODO: 实现删除模板的API调用
-    ElMessage.success('模板删除成功')
-    await fetchPositionTemplates()
+    // 添加确认对话框
+    await ElMessageBox.confirm(
+      `确定要删除职位模板"${template.name}"吗？`,
+      '提示',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+
+    // 调用删除 API
+    const response = await api.deletePosition(template.id)
+    
+    if (response.data.status === 200 || response.data.code === 200) {
+      ElMessage.success('删除成功')
+      // 从列表中移除该模板
+      const index = positionTemplates.value.findIndex(t => t.id === template.id)
+      if (index > -1) {
+        positionTemplates.value.splice(index, 1)
+      }
+      
+      // 如果删除的是当前选中的模板，清空选中状态
+      if (selectedTemplate.value === template.id) {
+        selectedTemplate.value = null
+      }
+    } else {
+      ElMessage.error(response.data.msg || response.data.message || '删除失败')
+    }
   } catch (error) {
-    console.error('删除模板失败:', error)
-    ElMessage.error('删除模板失败，请重试')
+    if (error !== 'cancel') {  // 忽略取消操作的错误
+      console.error('删除模板失败:', error)
+      ElMessage.error('删除失败，请重试')
+    }
   }
 }
 
@@ -1028,114 +1081,121 @@ const handleTabChange = (tab) => {
   }
 }
 
-// 将所有生命周期钩子放在setup函数的顶层
-onMounted(() => {
-  ignoreResizeObserverError()
-  fetchResumeList()
-  fetchPositionTemplates()
-})
+// 添加导航方法
+const navigateToSchedule = () => {
+  router.push('/schedule')
+}
 
-// 修改 watch 函数，优化标签页切换监听
-watch(activeTab, (newTab, oldTab) => {
-  // 当从评估结果切换到模板标签页时，需要特殊处理
-  if (newTab === 'template' && oldTab === 'evaluation') {
-    // 先暂时清空评估结果，避免渲染问题
-    const tempResult = evaluationResult.value
-    const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
-    
-    // 暂时清空评估结果
-    evaluationResult.value = null
-    
-    // 使用更长的延迟确保组件有足够的时间重新渲染
-    nextTick(() => {
-      setTimeout(() => {
-        try {
-          // 在触发 resize 事件前，先临时禁用 ResizeObserver
-          const originalResizeObserver = window.ResizeObserver
-          window.ResizeObserver = class MockResizeObserver {
-            constructor(callback) {
-              this.callback = callback
-            }
-            observe() {}
-            unobserve() {}
-            disconnect() {}
-          }
-          
-          // 触发 resize 事件
-          window.dispatchEvent(new Event('resize'))
-          
-          // 恢复 ResizeObserver
-          setTimeout(() => {
-            window.ResizeObserver = originalResizeObserver
-            
-            // 将评估结果保存到历史记录
-            if (tempResult) {
-              evaluationHistory.value.set(historyKey, tempResult)
-            }
-          }, 100)
-        } catch (e) {
-          console.log('忽略布局更新错误:', e)
-          
-          // 确保即使出错也能恢复历史记录
-          if (tempResult) {
-            evaluationHistory.value.set(historyKey, tempResult)
-          }
+// 添加保存评估结果的方法
+const saveEvaluationResult = async (evaluationData) => {
+  try {
+    const response = await fetch('/resume/save-evaluation', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        resumeId: resumeId,
+        evaluation: {
+          totalMatch: evaluationData.totalMatch,
+          educationStatus: evaluationData.educationStatus,
+          educationDetails: evaluationData.educationDetails,
+          skillsEvaluation: evaluationData.skillsEvaluation
         }
-      }, 500)
-    })
-  } else if (newTab === 'evaluation' && oldTab === 'template') {
-    // 从模板标签页切换到评估结果标签页时，需要恢复评估结果
-    const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
-    if (evaluationHistory.value.has(historyKey) && !evaluationResult.value) {
-      // 恢复评估结果
-      nextTick(() => {
-        evaluationResult.value = evaluationHistory.value.get(historyKey)
-        
-        // 确保组件渲染完成后触发布局更新
-        nextTick(() => {
-          setTimeout(() => {
-            try {
-              window.dispatchEvent(new Event('resize'))
-            } catch (e) {
-              console.log('忽略 resize 事件错误')
-            }
-          }, 300)
-        })
       })
+    });
+
+    const data = await response.json();
+    if (data.status === 200) {
+      ElMessage.success('评估结果保存成功');
+    } else {
+      ElMessage.error(data.msg || '保存失败');
+    }
+  } catch (error) {
+    console.error('保存评估结果失败:', error);
+    ElMessage.error('保存失败，请重试');
+  }
+}
+
+// 添加获取已保存评估结果的方法
+const getEvaluationResult = async () => {
+  try {
+    const response = await fetch(`/resume/evaluation/${resumeId}`);
+    const data = await response.json();
+    if (data.status === 200) {
+      // 使用已保存的评估结果更新界面
+      updateEvaluationDisplay(data.data);
+    }
+  } catch (error) {
+    console.error('获取评估结果失败:', error);
+  }
+}
+
+// 在评估完成时调用保存方法
+const handleEvaluationComplete = async () => {
+  saving.value = true
+  try {
+    await saveEvaluationResult(getCurrentEvaluation())
+  } finally {
+    saving.value = false
+  }
+}
+
+// 在组件挂载时获取已保存的评估结果
+onMounted(async () => {
+  if (fromScreening.value && resumeId.value) {
+    try {
+      // 获取简历信息
+      const response = await api.getResumeDetail(resumeId.value)
+      if (response.data.status === 200) {
+        // 更新待分析简历列表
+        if (resumes.value) {
+          resumes.value = [...resumes.value, response.data.data]
+        } else {
+          resumes.value = [response.data.data]
+        }
+        
+        // 自动选中该简历
+        selectedResumeId.value = response.data.data.id
+        evaluationResult.value = response.data.data.evaluation_result
+        
+        ElMessage.success('简历已添加到待分析列表')
+      } else {
+        ElMessage.error(response.data.msg || '获取简历信息失败')
+      }
+    } catch (error) {
+      console.error('获取简历信息失败:', error)
+      ElMessage.error('获取简历信息失败，请重试')
     }
   }
+  
+  // 获取所有简历列表
+  await fetchResumeList()
 })
 
-// 添加计算属性
-const shouldShowActionHint = computed(() => {
-  return selectedResumeId.value && activeTab.value === 'template'
-})
-
-const actionHintTitle = computed(() => {
-  if (!selectedTemplate.value) {
-    return '请选择一个职位模板'
+// 更新评估显示的方法
+const updateEvaluationDisplay = (evaluationData) => {
+  // 根据你的界面结构更新显示
+  if (evaluationData) {
+    totalMatch.value = evaluationData.totalMatch;
+    educationStatus.value = evaluationData.educationStatus;
+    educationDetails.value = evaluationData.educationDetails;
+    skillsEvaluation.value = evaluationData.skillsEvaluation;
   }
-  const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
-  if (evaluationHistory.value.has(historyKey)) {
-    return '该简历已经过评估，可以查看评估结果或重新评估'
-  }
-  return '已选择职位模板，请点击「开始评估」按钮'
-})
+}
 
-const actionHintType = computed(() => {
-  if (!selectedTemplate.value) {
-    return 'info'
-  }
-  const historyKey = `${selectedResumeId.value}_${selectedTemplate.value}`
-  return evaluationHistory.value.has(historyKey) ? 'warning' : 'success'
-})
+// 添加保存状态
+const saving = ref(false)
 
-const canStartEvaluation = computed(() => {
-  return selectedResumeId.value && 
-         selectedTemplate.value && 
-         !evaluationLoading.value &&
-         activeTab.value === 'template'
-})
+// 获取当前评估数据
+const getCurrentEvaluation = () => {
+  return {
+    totalMatch: totalMatch.value,
+    educationStatus: educationStatus.value,
+    educationDetails: educationDetails.value,
+    skillsEvaluation: skillsEvaluation.value
+  }
+}
 </script>
 
 <style scoped>
@@ -1325,7 +1385,7 @@ const canStartEvaluation = computed(() => {
   margin-left: 10px;
 }
 
-.header-actions {
+.header-right {
   display: flex;
   gap: 12px;
 }
@@ -1702,15 +1762,8 @@ const canStartEvaluation = computed(() => {
   cursor: pointer;
 }
 
-/* 确保主内容区域有足够的底部内边距 */
-:deep(.el-tab-pane) {
-  padding-bottom: 100px;
-}
-
-/* 优化滚动区域 */
-.main-content {
-  position: relative;
-  height: 100%;
-  overflow: auto;
+.evaluation-actions {
+  margin-top: 20px;
+  text-align: right;
 }
 </style> 
