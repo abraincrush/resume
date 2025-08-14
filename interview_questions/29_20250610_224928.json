@@ -1,0 +1,54 @@
+{
+  "candidateId": 29,
+  "candidateName": "前端工程师 张亮.pdf",
+  "position": "前端开发工程师",
+  "questions": [
+    {
+      "question": "在使用Axios进行复杂数据请求时，比如需要同时处理多个API接口的响应，你会如何设计代码结构？",
+      "type": "技术问题",
+      "difficulty": "中等",
+      "evaluation_points": "考察候选人对Axios在复杂场景下的应用能力。",
+      "expected_answer": "期望候选人提到Promise.all或async/await等方法来处理并发请求，并能说明如何捕获错误和处理不同接口的返回值。",
+      "follow_up": "如果其中一个API失败了，你如何确保其他请求继续执行并返回结果？",
+      "related_skill": "Axios"
+    },
+    {
+      "question": "假如你需要将一个ElementUI项目迁移到Element Plus，你会如何规划迁移步骤？",
+      "type": "情景问题",
+      "difficulty": "困难",
+      "evaluation_points": "评估候选人在UI库迁移中的实际操作能力和学习新技术的能力。",
+      "expected_answer": "期望候选人提到逐步替换组件、检查样式差异以及解决兼容性问题的方法。",
+      "follow_up": "你觉得迁移过程中可能遇到的最大挑战是什么？",
+      "related_skill": "Element Plus"
+    },
+    {
+      "question": "请描述你在Vue.js项目中如何实现状态管理？谈谈Vuex的优缺点。",
+      "type": "技术问题",
+      "difficulty": "中等",
+      "evaluation_points": "深入考察候选人对Vue.js框架核心概念的理解程度。",
+      "expected_answer": "期望候选人能够清晰地解释Vuex的工作原理，并指出其优点（如全局状态管理和调试方便）和缺点（如增加代码复杂度）。",
+      "follow_up": "如果项目规模较小，你会选择用Vuex还是简单的props/event通信？为什么？",
+      "related_skill": "Vue.js"
+    },
+    {
+      "question": "你在之前开发的小程序中，是如何优化性能以确保在弱网络环境下的稳定性的？可以具体讲一下吗？",
+      "type": "行为问题",
+      "difficulty": "中等",
+      "evaluation_points": "验证候选人实际项目中的性能优化经验。",
+      "expected_answer": "期望候选人提到图片懒加载、代码分割、减少HTTP请求等具体的优化手段。",
+      "follow_up": "如果有用户反馈页面加载速度慢，你会采取哪些措施进一步分析和解决问题？",
+      "related_skill": "前端性能优化"
+    },
+    {
+      "question": "你在团队中负责代码评审时，会重点关注哪些方面？能否举一个实际例子说明你的评审过程？",
+      "type": "行为问题",
+      "difficulty": "简单",
+      "evaluation_points": "评估候选人的团队协作和代码评审能力。",
+      "expected_answer": "期望候选人提到代码规范性、可读性和潜在性能问题等方面的关注点。",
+      "follow_up": "如果你发现队友的代码存在严重的性能问题，你会如何与他沟通并帮助改进？",
+      "related_skill": "团队协作"
+    }
+  ],
+  "generatedTime": "2025-06-10T22:50:11.853581",
+  "version": "1.0"
+}

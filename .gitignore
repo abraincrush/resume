@@ -71,3 +71,6 @@ htmlcov/
 .env.development.local
 .env.test.local
 .env.production.local
+
+# 评估结果文件夹
+evaluations/

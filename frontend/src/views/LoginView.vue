@@ -1,9 +1,9 @@
 <template>
   <div class="login-container">
     <div class="login-box">
-      <div class="logo">
+      <!-- <div class="logo">
         <img src="../assets/logo.png" alt="Logo" />
-      </div>
+      </div> -->
       <h2>Login</h2>
       <el-form :model="user" :rules="userRules" ref="userFormRef" class="user_form">
         <el-form-item prop="name">

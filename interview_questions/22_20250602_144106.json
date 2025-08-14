@@ -1,0 +1,36 @@
+{
+  "candidateId": 22,
+  "candidateName": "前端工程师 刘亮.pdf",
+  "position": "前端开发工程师",
+  "questions": [
+    {
+      "question": "Vue.js 中的状态管理工具 Vuex 有哪些使用场景？你在项目中是如何运用它的？",
+      "type": "技术问题",
+      "difficulty": "中等",
+      "evaluation_points": "评估候选人对 Vue.js 生态工具的深入理解及实际应用能力。",
+      "expected_answer": "回答应涉及 Vuex 的核心概念（如 store、action、mutation）及其在复杂前端项目中的适用场景。",
+      "follow_up": "如果项目规模较小，你会选择 Vuex 还是其他替代方案？为什么？",
+      "related_skill": "Vue.js"
+    },
+    {
+      "question": "在伴手商家后台管理项目中，你负责了哪些模块？遇到了哪些技术难点，又是如何解决的？",
+      "type": "行为问题",
+      "difficulty": "中等",
+      "evaluation_points": "验证候选人对其参与项目的具体职责和技术挑战的理解。",
+      "expected_answer": "候选人应回答其负责的功能模块（如用户管理、订单处理）及对应的解决方案（如性能优化或数据交互）。",
+      "follow_up": "如果有类似需求的新项目，你会如何改进之前的实现？",
+      "related_skill": "项目经验"
+    },
+    {
+      "question": "假设你需要快速学习一个新的前端框架（如 Svelte 或 SolidJS），你会采取哪些步骤来熟悉它并应用于实际项目？",
+      "type": "情景问题",
+      "difficulty": "困难",
+      "evaluation_points": "评估候选人的学习能力和适应新技术的速度。",
+      "expected_answer": "回答应包括学习资源选择（如官方文档、教程）、实践项目搭建及与现有技能对比分析等内容。",
+      "follow_up": "如果新框架与现有技术栈冲突，你会如何权衡？",
+      "related_skill": "学习能力"
+    }
+  ],
+  "generatedTime": "2025-06-02T17:27:56.541691",
+  "version": "1.0"
+}

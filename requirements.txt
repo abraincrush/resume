@@ -13,4 +13,14 @@ dashscope==1.10.0
 python-dotenv==1.0.0
 Werkzeug==2.3.7
 PyJWT==2.8.0
-python-dateutil==2.8.2 
+python-dateutil==2.8.2
+# 面试辅助功能相关依赖
+SpeechRecognition==3.10.0  # 语音识别
+pydub==0.25.1  # 音频处理
+pandas==2.0.3  # 数据分析
+matplotlib==3.7.2  # 图表生成
+reportlab==4.0.4  # PDF报告生成
+python-docx==0.8.11  # Word文档生成
+openpyxl==3.1.2  # Excel报告生成
+redis==4.6.0  # 缓存面试状态
+celery==5.3.1  # 异步任务处理 

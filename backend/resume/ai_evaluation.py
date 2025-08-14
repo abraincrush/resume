@@ -390,6 +390,15 @@ def generate_mock_evaluation(position):
         "comments": "候选人学历符合要求" if random.random() > 0.3 else "候选人学历不符合要求"
     }
     
+    # 教育信息
+    education_info = {
+        "highest_degree": random.choice(["本科", "硕士研究生", "博士研究生", "大专"]),
+        "school": random.choice(["清华大学", "北京大学", "浙江大学", "上海交通大学", "复旦大学", "南京大学"]),
+        "major": random.choice(["计算机科学与技术", "软件工程", "信息工程", "电子工程", "自动化"]),
+        "graduation_year": str(random.randint(2015, 2023)),
+        "score": round(random.uniform(3, 5), 1)
+    }
+    
     # 技能评估
     skills_evaluation = []
     for skill in position.get('skills', []):
@@ -406,6 +415,37 @@ def generate_mock_evaluation(position):
             "score": skill_score,
             "comments": f"候选人在{skill['name']}方面的能力{'符合' if skill_score >= 3 else '不符合'}要求"
         })
+    
+    # 工作经验
+    work_experiences = [
+        {
+            "company": "腾讯科技",
+            "position": "高级前端工程师",
+            "period": "2021-03 至 2023-12",
+            "description": "负责微信小程序核心模块开发，优化性能提升30%",
+            "relevance": 0.9,
+            "keywords": ["Vue.js", "小程序", "性能优化"]
+        },
+        {
+            "company": "阿里巴巴",
+            "position": "前端开发工程师",
+            "period": "2018-06 至 2021-02",
+            "description": "参与淘宝商城移动端开发，负责购物车模块重构",
+            "relevance": 0.8,
+            "keywords": ["React", "Redux", "移动端开发"]
+        },
+        {
+            "company": "创业公司",
+            "position": "全栈开发工程师",
+            "period": "2016-07 至 2018-05",
+            "description": "独立负责公司产品的前后端开发工作",
+            "relevance": 0.6,
+            "keywords": ["Node.js", "MongoDB", "全栈开发"]
+        }
+    ]
+    
+    # 随机选择1-3个工作经验
+    selected_experiences = random.sample(work_experiences, random.randint(1, min(3, len(work_experiences))))
     
     # 优势
     strengths = [
@@ -447,7 +487,9 @@ def generate_mock_evaluation(position):
     mock_result = {
         "overall_match_score": overall_score,
         "education_match": education_match,
+        "education_info": education_info,
         "skills_evaluation": skills_evaluation,
+        "work_experiences": selected_experiences,
         "strengths": selected_strengths,
         "weaknesses": selected_weaknesses,
         "overall_comments": f"候选人整体{'符合' if overall_score >= 70 else '不太符合'}该职位的要求，{'建议进入下一轮面试' if overall_score >= 70 else '建议寻找更合适的候选人'}。",
@@ -501,66 +543,200 @@ def evaluate_resume_with_qianwen_plus(resume_text, position):
     # 设置API密钥
     api_key = "sk-54c8610f65fa41c4b9ffd4787455f89e"
 
+    # 检查是否是多职位评估
+    is_multiple = position.get('is_multiple', False)
+    position_count = position.get('position_count', 1)
+    
     # 提取职位技能要求
     skills_requirements = []
-    for skill in position.get('skills', []):
-        level_text = "了解" if skill['level'] == 1 else "熟练" if skill['level'] == 2 else "精通"
-        required_text = "必需" if skill.get('required', True) else "加分项"
-        skills_requirements.append(f"{skill['name']}（{level_text}，{required_text}）")
+    if is_multiple:
+        # 多职位评估：按职位分组显示技能要求
+        skills_by_position = {}
+        for skill in position.get('skills', []):
+            pos_name = skill.get('position_name', '未知职位')
+            if pos_name not in skills_by_position:
+                skills_by_position[pos_name] = []
+            
+            level_text = "了解" if skill['level'] == 1 else "熟练" if skill['level'] == 2 else "精通"
+            required_text = "必需" if skill.get('required', True) else "加分项"
+            skills_by_position[pos_name].append(f"{skill.get('skill_name', skill.get('name', '未知技能'))}（{level_text}，{required_text}）")
+        
+        # 格式化技能要求
+        for pos_name, skills in skills_by_position.items():
+            skills_requirements.append(f"\n【{pos_name}】")
+            skills_requirements.extend([f"  - {skill}" for skill in skills])
+    else:
+        # 单职位评估：原有逻辑
+        for skill in position.get('skills', []):
+            level_text = "了解" if skill['level'] == 1 else "熟练" if skill['level'] == 2 else "精通"
+            required_text = "必需" if skill.get('required', True) else "加分项"
+            skills_requirements.append(f"{skill['name']}（{level_text}，{required_text}）")
     
     # 构造提示词
-    prompt = f"""
-    请作为HR专家，对以下简历进行详细评估，判断候选人是否符合职位要求。
+    if is_multiple:
+        prompt = f"""
+        请作为资深HR专家，对以下简历进行详细评估，判断候选人是否符合多个职位的综合要求。
 
-    【简历内容】
-    {resume_text}
+        【简历内容】
+        {resume_text}
 
-    【职位信息】
-    职位名称：{position.get('name', '未指定')}
-    职位类型：{position.get('type', '未指定')}
-    学历要求：{position.get('education', '未指定')}
-    职位描述：{position.get('description', '无')}
+        【评估说明】
+        候选人同时申请了 {position_count} 个职位，需要综合评估其对所有职位的适配度。
 
-    【技能要求】
-    {chr(10).join(skills_requirements)}
+        【职位信息】
+        职位名称：{position.get('name', '未指定')}
+        职位类型：{position.get('type', '未指定')}
+        最高学历要求：{position.get('education', '未指定')}
+        
+        【各职位描述】
+        {position.get('description', '无')}
 
-    【评估要求】
-    1. 详细评估候选人的技能与职位要求的匹配度
-    2. 对每项技能要求进行评分（1-5分，5分为完全匹配）
-    3. 给出整体评价和建议
+        【各职位技能要求】
+        {chr(10).join(skills_requirements)}
 
-    请严格按照以下JSON格式回答，不要添加任何其他内容：
-    {{
-        "overall_match_score": 85,
-        "education_match": {{
-            "matched": true,
-            "comments": "候选人学历符合要求"
-        }},
-        "skills_evaluation": [
-            {{
-                "skill_name": "技能名称",
-                "required": true,
-                "expected_level": "期望水平",
-                "actual_level": "实际水平",
-                "score": 4,
-                "comments": "评价说明"
-            }}
-        ],
-        "strengths": [
-            "优势1",
-            "优势2"
-        ],
-        "weaknesses": [
-            "不足1",
-            "不足2"
-        ],
-        "overall_comments": "整体评价",
-        "interview_suggestions": [
-            "面试建议1",
-            "面试建议2"
-        ]
-    }}
-    """
+        【评估要求】
+        1. 综合评估候选人对所有职位的整体匹配度（0-100分）
+        2. 对每个职位的技能要求分别进行评分（1-5分，5分为完全匹配）
+        3. 给出针对每个职位的评价，以及整体建议
+        4. 如果候选人更适合某个特定职位，请明确指出
+        5. 提供具体的优势和不足分析
+        6. 给出详细的面试建议，包括需要重点考察的方面
+
+        请严格按照以下JSON格式回答，不要添加任何其他内容：
+        {{
+            "overall_match_score": 85,
+            "education_match": {{
+                "matched": true,
+                "comments": "候选人学历符合要求，具有硕士学位，满足职位的本科及以上要求"
+            }},
+            "education_info": {{
+                "highest_degree": "硕士研究生",
+                "school": "清华大学",
+                "major": "计算机科学与技术",
+                "graduation_year": "2020",
+                "score": 4.5
+            }},
+            "skills_evaluation": [
+                {{
+                    "skill_name": "技能名称（职位名称）",
+                    "position_name": "职位名称",
+                    "required": true,
+                    "expected_level": "期望水平",
+                    "actual_level": "实际水平",
+                    "score": 4,
+                    "comments": "候选人在该技能方面表现良好，有3年实际项目经验"
+                }}
+            ],
+            "work_experiences": [
+                {{
+                    "company": "公司名称",
+                    "position": "职位名称",
+                    "period": "2020-01 至 2023-12",
+                    "description": "负责的主要工作内容和成就",
+                    "relevance": 0.8,
+                    "keywords": ["相关技术", "相关技能"]
+                }}
+            ],
+            "strengths": [
+                "扎实的技术基础，特别是在前端开发领域",
+                "丰富的大型项目经验，曾参与多个百万级用户产品开发",
+                "良好的团队协作能力，有带领5人团队的经验"
+            ],
+            "weaknesses": [
+                "后端开发经验相对较少，需要加强",
+                "缺乏云原生相关技术经验",
+                "英语能力有待提高，可能影响阅读技术文档"
+            ],
+            "overall_comments": "候选人整体素质较高，技术能力扎实，特别适合前端开发相关职位。虽然在某些方面存在不足，但学习能力强，有很大的发展潜力。建议优先考虑前端架构师职位，同时可以通过培训提升其全栈开发能力。",
+            "best_fit_position": "前端架构师",
+            "interview_suggestions": [
+                "技术深度考察：重点了解候选人在Vue.js框架的深入理解，包括响应式原理、虚拟DOM等核心概念",
+                "项目经验验证：详细询问其参与的大型项目，了解具体负责的模块和解决的技术难题",
+                "架构设计能力：通过实际案例考察其前端架构设计能力，如微前端、性能优化等",
+                "团队协作评估：了解其团队管理经验，如何进行代码评审、技术分享等",
+                "学习能力测试：考察其对新技术的学习能力和技术视野"
+            ]
+        }}
+        """
+    else:
+        # 单职位评估的原有提示词
+        prompt = f"""
+        请作为资深HR专家，对以下简历进行详细评估，判断候选人是否符合职位要求。
+
+        【简历内容】
+        {resume_text}
+
+        【职位信息】
+        职位名称：{position.get('name', '未指定')}
+        职位类型：{position.get('type', '未指定')}
+        学历要求：{position.get('education', '未指定')}
+        职位描述：{position.get('description', '无')}
+
+        【技能要求】
+        {chr(10).join(skills_requirements)}
+
+        【评估要求】
+        1. 详细评估候选人的技能与职位要求的匹配度（0-100分）
+        2. 对每项技能要求进行评分（1-5分，5分为完全匹配）
+        3. 给出整体评价和建议
+        4. 分析候选人的优势和不足
+        5. 提供具体的面试建议
+        6. 提取并评估候选人的工作经历
+        7. 提取候选人的教育背景信息
+
+        请严格按照以下JSON格式回答，不要添加任何其他内容：
+        {{
+            "overall_match_score": 85,
+            "education_match": {{
+                "matched": true,
+                "comments": "候选人学历符合要求，具有本科学位"
+            }},
+            "education_info": {{
+                "highest_degree": "本科",
+                "school": "浙江大学",
+                "major": "软件工程",
+                "graduation_year": "2018",
+                "score": 4
+            }},
+            "skills_evaluation": [
+                {{
+                    "skill_name": "技能名称",
+                    "required": true,
+                    "expected_level": "期望水平",
+                    "actual_level": "实际水平",
+                    "score": 4,
+                    "comments": "候选人在该技能方面表现良好，有实际项目经验"
+                }}
+            ],
+            "work_experiences": [
+                {{
+                    "company": "公司名称",
+                    "position": "职位名称",
+                    "period": "2020-01 至 2023-12",
+                    "description": "负责的主要工作内容和成就",
+                    "relevance": 0.8,
+                    "keywords": ["相关技术", "相关技能"]
+                }}
+            ],
+            "strengths": [
+                "扎实的技术基础",
+                "丰富的项目经验",
+                "良好的团队协作能力"
+            ],
+            "weaknesses": [
+                "某些新技术掌握不足",
+                "缺乏大型项目架构经验"
+            ],
+            "overall_comments": "候选人整体符合职位要求，技术能力扎实，建议进入下一轮面试。需要在面试中重点考察其技术深度和项目经验的真实性。",
+            "interview_suggestions": [
+                "技术能力考察：深入了解其技术栈的掌握程度",
+                "项目经验验证：详细询问项目中的具体贡献",
+                "问题解决能力：通过实际案例考察解决问题的思路",
+                "团队协作：了解其在团队中的角色和贡献",
+                "职业规划：了解其职业发展目标是否与公司匹配"
+            ]
+        }}
+        """
 
     print("生成的提示词:", prompt)
 

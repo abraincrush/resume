@@ -8,12 +8,12 @@ import PyPDF2
 import requests
 from .ai_evaluation import evaluate_resume_with_qianwen, screen_resume_with_qianwen, evaluate_resume_with_position
 from .resume_extraction import extract_text_from_pdf
-from backend.models import db, Position, PositionSkill, Resume
+from backend.models import db, Position, PositionSkill, Resume, ResumeEvaluation
 from backend.utils.response import success_response, error_response
 from datetime import datetime
 
 # 简历文件夹路径
-RESUME_FOLDER = os.path.join(os.path.dirname(__file__), 'resumes')  # 根据项目结构调整路径
+RESUME_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'uploads', 'resumes')
 
 def allowed_file(filename):
     """检查文件类型是否允许"""
@@ -31,14 +31,7 @@ def list_resumes():
         resumes = Resume.query.all()
         result = []
         for resume in resumes:
-            result.append({
-                'id': resume.id,
-                'name': resume.name,
-                'file_type': resume.file_type,
-                'file_size': resume.file_size,
-                'status': resume.status,
-                'create_time': resume.create_time.strftime('%Y-%m-%d %H:%M:%S')
-            })
+            result.append(resume.to_dict())  # 使用模型的to_dict方法返回完整数据
         return success_response(data=result)
     except Exception as e:
         return error_response(str(e))
@@ -94,7 +87,7 @@ class UploadResume(Resource):
         try:
             # 确保上传目录存在
             if not os.path.exists(RESUME_FOLDER):
-                os.makedirs(RESUME_FOLDER)
+                os.makedirs(RESUME_FOLDER, exist_ok=True)
 
             # 保存文件
             file_path = os.path.join(RESUME_FOLDER, uploaded_file.filename)
@@ -446,6 +439,35 @@ def evaluate_with_position():
             
         print("评估成功，构建响应数据")
         
+        # 保存评估结果到数据库
+        try:
+            evaluation = ResumeEvaluation(
+                resume_id=resume_id,
+                position_ids=[position_id],  # 单职位评估，存为列表
+                overall_match_score=result.get('overall_match_score', 0),
+                education_matched=result.get('education_match', {}).get('matched', False),
+                education_comments=result.get('education_match', {}).get('comments', ''),
+                education_info=result.get('education_info'),
+                skills_evaluation=result.get('skills_evaluation'),
+                work_experiences=result.get('work_experiences'),
+                strengths=result.get('strengths'),
+                weaknesses=result.get('weaknesses'),
+                overall_comments=result.get('overall_comments'),
+                interview_suggestions=result.get('interview_suggestions'),
+                best_fit_position=None,  # 单职位评估不需要这个字段
+                is_multiple_positions=False,
+                evaluation_type='ai'
+            )
+            
+            db.session.add(evaluation)
+            db.session.commit()
+            
+            print(f"评估结果已保存，ID: {evaluation.id}")
+            
+        except Exception as save_error:
+            print(f"保存评估结果失败: {str(save_error)}")
+            # 即使保存失败，也返回评估结果给前端
+        
         # 构造返回数据
         response_data = {
             'resume': {
@@ -468,4 +490,256 @@ def evaluate_with_position():
         print('评估过程错误:', str(e))
         print('错误堆栈:', error_trace)
         return error_response(f'评估失败: {str(e)}')
+
+@resume_bp.route('/evaluate_with_positions/', methods=['POST'])
+def evaluate_with_positions():
+    """根据多个职位模板评估简历"""
+    try:
+        data = request.get_json()
+        resume_id = data.get('resumeId')
+        position_ids = data.get('positionIds')
+
+        print(f"收到多职位评估请求: resumeId={resume_id}, positionIds={position_ids}")
+
+        if not resume_id or not position_ids or not isinstance(position_ids, list):
+            return error_response('缺少必要参数或参数格式错误')
+
+        # 获取简历
+        resume = Resume.query.get_or_404(resume_id)
+        print(f"找到简历: {resume.name}")
+        
+        # 获取所有职位模板
+        positions = Position.query.filter(Position.id.in_(position_ids)).all()
+        if len(positions) != len(position_ids):
+            return error_response('部分职位模板不存在')
+            
+        print(f"找到 {len(positions)} 个职位模板")
+        
+        # 提取简历文本
+        print(f"开始提取简历文本，文件路径: {resume.file_path}")
+        resume_text = extract_text_from_pdf(resume.file_path)
+        if not resume_text:
+            print("简历文本提取失败")
+            return error_response('简历文本提取失败')
+            
+        print(f"简历文本提取成功，长度: {len(resume_text)}")
+            
+        # 构建合并的职位信息
+        merged_position_data = {
+            'names': [],
+            'types': set(),
+            'educations': [],
+            'descriptions': [],
+            'all_skills': []
+        }
+        
+        # 合并所有职位的要求
+        for position in positions:
+            merged_position_data['names'].append(position.name)
+            merged_position_data['types'].add(position.type)
+            merged_position_data['educations'].append(position.education)
+            merged_position_data['descriptions'].append(f"{position.name}: {position.description}")
+            
+            # 获取职位技能要求
+            for skill in position.skills:
+                merged_position_data['all_skills'].append({
+                    'position_name': position.name,
+                    'skill_name': skill.name,
+                    'level': skill.level,
+                    'required': True
+                })
+
+        # 转换为适合AI评估的格式
+        position_data = {
+            'id': ','.join(str(p.id) for p in positions),
+            'name': ' / '.join(merged_position_data['names']),
+            'type': list(merged_position_data['types'])[0] if merged_position_data['types'] else 'full-time',
+            'education': max(merged_position_data['educations']),  # 取最高学历要求
+            'description': '\n'.join(merged_position_data['descriptions']),
+            'skills': merged_position_data['all_skills'],
+            'is_multiple': True,  # 标记这是多职位评估
+            'position_count': len(positions)
+        }
+
+        print(f"合并后的职位信息包含 {len(position_data['skills'])} 项技能要求")
+
+        # 调用评估函数（可能需要修改AI评估函数以支持多职位）
+        print("开始调用AI评估函数...")
+        result = evaluate_resume_with_position(resume_text, position_data)
+        
+        # 解析响应
+        if not result:
+            print("模型调用失败，返回为空")
+            return error_response('模型调用失败，请稍后重试')
+            
+        # 确保返回的是字典格式
+        if not isinstance(result, dict):
+            print(f"无效的响应格式: {type(result)}")
+            return error_response('无效的响应格式')
+            
+        print("评估成功，构建响应数据")
+        
+        # 保存评估结果到数据库
+        try:
+            evaluation = ResumeEvaluation(
+                resume_id=resume_id,
+                position_ids=position_ids,
+                overall_match_score=result.get('overall_match_score', 0),
+                education_matched=result.get('education_match', {}).get('matched', False),
+                education_comments=result.get('education_match', {}).get('comments', ''),
+                education_info=result.get('education_info'),
+                skills_evaluation=result.get('skills_evaluation'),
+                work_experiences=result.get('work_experiences'),
+                strengths=result.get('strengths'),
+                weaknesses=result.get('weaknesses'),
+                overall_comments=result.get('overall_comments'),
+                interview_suggestions=result.get('interview_suggestions'),
+                best_fit_position=result.get('best_fit_position'),
+                is_multiple_positions=True,
+                evaluation_type='ai'
+            )
+            
+            db.session.add(evaluation)
+            db.session.commit()
+            
+            print(f"评估结果已保存，ID: {evaluation.id}")
+            
+        except Exception as save_error:
+            print(f"保存评估结果失败: {str(save_error)}")
+            # 即使保存失败，也返回评估结果给前端
+        
+        # 构造返回数据
+        response_data = {
+            'resume': {
+                'id': resume.id,
+                'name': resume.name
+            },
+            'positions': [{
+                'id': p.id,
+                'name': p.name
+            } for p in positions],
+            'evaluation_result': result,
+            'evaluation_time': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        }
+            
+        return success_response(data=response_data)
+            
+    except Exception as e:
+        import traceback
+        error_trace = traceback.format_exc()
+        print('多职位评估过程错误:', str(e))
+        print('错误堆栈:', error_trace)
+        return error_response(f'评估失败: {str(e)}')
+
+@resume_bp.route('/evaluation_history/<int:resume_id>/', methods=['GET'])
+def get_evaluation_history(resume_id):
+    """获取简历的评估历史"""
+    try:
+        # 获取简历
+        resume = Resume.query.get_or_404(resume_id)
+        
+        # 获取该简历的所有评估记录
+        evaluations = ResumeEvaluation.query.filter_by(resume_id=resume_id).order_by(ResumeEvaluation.create_time.desc()).all()
+        
+        # 构造返回数据
+        evaluation_list = []
+        for evaluation in evaluations:
+            # 获取职位信息
+            position_names = []
+            if evaluation.position_ids:
+                positions = Position.query.filter(Position.id.in_(evaluation.position_ids)).all()
+                position_names = [p.name for p in positions]
+            
+            evaluation_list.append({
+                'id': evaluation.id,
+                'position_names': position_names,
+                'overall_match_score': evaluation.overall_match_score,
+                'is_multiple_positions': evaluation.is_multiple_positions,
+                'create_time': evaluation.create_time.strftime('%Y-%m-%d %H:%M:%S'),
+                'evaluation_type': evaluation.evaluation_type
+            })
+        
+        return success_response(data={
+            'resume': {
+                'id': resume.id,
+                'name': resume.name
+            },
+            'evaluations': evaluation_list
+        })
+        
+    except Exception as e:
+        print('获取评估历史失败:', str(e))
+        return error_response(f'获取失败: {str(e)}')
+
+@resume_bp.route('/evaluation/<int:evaluation_id>/', methods=['GET'])
+def get_evaluation_detail(evaluation_id):
+    """获取评估详情"""
+    try:
+        # 获取评估记录
+        evaluation = ResumeEvaluation.query.get_or_404(evaluation_id)
+        
+        # 获取关联的简历和职位信息
+        resume = Resume.query.get(evaluation.resume_id)
+        positions = []
+        if evaluation.position_ids:
+            position_objs = Position.query.filter(Position.id.in_(evaluation.position_ids)).all()
+            positions = [{'id': p.id, 'name': p.name} for p in position_objs]
+        
+        # 构造返回数据
+        response_data = {
+            'id': evaluation.id,
+            'resume': {
+                'id': resume.id,
+                'name': resume.name
+            } if resume else None,
+            'positions': positions,
+            'evaluation_result': {
+                'overall_match_score': evaluation.overall_match_score,
+                'education_match': {
+                    'matched': evaluation.education_matched,
+                    'comments': evaluation.education_comments
+                },
+                'education_info': evaluation.education_info,
+                'skills_evaluation': evaluation.skills_evaluation,
+                'work_experiences': evaluation.work_experiences,
+                'strengths': evaluation.strengths,
+                'weaknesses': evaluation.weaknesses,
+                'overall_comments': evaluation.overall_comments,
+                'interview_suggestions': evaluation.interview_suggestions,
+                'best_fit_position': evaluation.best_fit_position
+            },
+            'is_multiple_positions': evaluation.is_multiple_positions,
+            'evaluation_type': evaluation.evaluation_type,
+            'create_time': evaluation.create_time.strftime('%Y-%m-%d %H:%M:%S')
+        }
+        
+        return success_response(data=response_data)
+        
+    except Exception as e:
+        print('获取评估详情失败:', str(e))
+        return error_response(f'获取失败: {str(e)}')
+
+@resume_bp.route('/<int:resume_id>/', methods=['DELETE'])
+@login_required
+def delete_resume(resume_id):
+    """删除简历及其文件和所有关联记录"""
+    try:
+        # 1. 查找简历记录
+        resume = Resume.query.get_or_404(resume_id)
+        file_path = resume.file_path
+
+        # 2. 从数据库删除简历记录 (由于cascade设置，关联的evaluations会自动删除)
+        db.session.delete(resume)
+        
+        # 3. 从文件系统删除物理文件
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        
+        db.session.commit()
+        
+        return success_response(message=f"简历 '{resume.name}' 已成功删除")
+
+    except Exception as e:
+        db.session.rollback()
+        return error_response(f'删除简历失败: {str(e)}')
 

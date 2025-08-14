@@ -122,7 +122,8 @@
                          draggable="true"
                          @dragstart="handleDragStart($event, event)"
                          @dragend="handleDragEnd"
-                         @drop="handleDrop($event, data.day)">
+                         @drop="handleDrop($event, data.day)"
+                         @click="handleEventClick(event)">
                       {{ event.title }}
                     </div>
                   </div>
@@ -280,6 +281,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete, Calendar, ArrowDown, Search, ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils/format'
 import api from '@/api'
+import { useRouter } from 'vue-router'
 
 const calendarView = ref('month')
 const viewType = ref('calendar')
@@ -474,11 +476,80 @@ const fetchResumes = async () => {
   try {
     const response = await api.getResumeList()
     if (response.data.status === 200) {
-      resumes.value = response.data.data
+      // 只获取通过初筛的简历
+      const passedResumes = response.data.data.filter(r => r.status === 'passed')
+      
+      // 获取每个简历的评估结果以获取职位信息
+      const resumesWithEvaluation = []
+      for (const resume of passedResumes) {
+        try {
+          const evalResponse = await api.checkEvaluationExists(resume.id)
+          if (evalResponse.data.status === 200 && evalResponse.data.data.exists) {
+            // 获取评估结果
+            const evalDetailResponse = await api.getEvaluationFile(resume.id)
+            if (evalDetailResponse.data.status === 200 && evalDetailResponse.data.data.length > 0) {
+              const evaluation = evalDetailResponse.data.data[0]
+              const evaluationResult = evaluation.evaluationResult
+              
+              resumesWithEvaluation.push({
+                id: resume.id,
+                name: resume.name,
+                position: evaluationResult.best_fit_position || '待定',
+                tags: extractTags(evaluationResult),
+                status: resume.status,
+                createTime: resume.create_time,
+                score: Math.round(evaluationResult.overall_match_score / 10 * 10) / 10
+              })
+            }
+          } else {
+            // 没有评估结果的简历
+            resumesWithEvaluation.push({
+              id: resume.id,
+              name: resume.name,
+              position: '待评估',
+              tags: ['待评估'],
+              status: resume.status,
+              createTime: resume.create_time
+            })
+          }
+        } catch (error) {
+          console.error(`获取简历 ${resume.id} 的评估结果失败:`, error)
+        }
+      }
+      
+      resumes.value = resumesWithEvaluation
     }
   } catch (error) {
+    console.error('获取简历列表失败:', error)
     ElMessage.error('获取简历列表失败')
   }
+}
+
+// 从评估结果中提取标签
+const extractTags = (evaluationResult) => {
+  const tags = []
+  
+  // 根据评分添加标签
+  if (evaluationResult.overall_match_score >= 80) {
+    tags.push('匹配度高')
+  }
+  
+  // 根据技能评估添加标签
+  if (evaluationResult.skills_evaluation?.some(skill => skill.score >= 4)) {
+    tags.push('技术扎实')
+  }
+  
+  // 根据工作经验添加标签
+  if (evaluationResult.work_experiences?.length >= 3) {
+    tags.push('经验丰富')
+  }
+  
+  // 根据优势添加标签
+  if (evaluationResult.strengths?.length > 0) {
+    tags.push('潜力大')
+  }
+  
+  return tags.length > 0 ? tags : ['待定']
 }
 
 // 处理简历搜索
@@ -489,8 +560,14 @@ const handleResumeSearch = () => {
 // 获取标签类型
 const getTagType = (tag) => {
   const types = {
-    '技术好': 'success',
+    '匹配度高': 'success',
+    '技术扎实': 'success',
     '经验丰富': 'warning',
+    '潜力大': 'primary',
+    '待评估': 'info',
+    '待定': 'info',
+    // 兼容旧标签
+    '技术好': 'success',
     '态度积极': 'info',
     '沟通能力强': 'primary'
   }
@@ -499,18 +576,15 @@ const getTagType = (tag) => {
 
 // 安排面试
 const scheduleInterview = (resume) => {
-  editingEvent.value = null
-  eventForm.value = {
-    title: `面试: ${resume.name}`,
-    date: new Date(),
-    type: 'interview',
-    description: `应聘职位: ${resume.position}\n候选人: ${resume.name}`,
-    repeat: 'none',
-    priority: 2,
-    tags: ['work', 'important'],
-    reminder: ['30', '5']
-  }
-  showEventDialog.value = true
+  // 跳转到面试辅助页面，传递候选人信息
+  router.push({
+    name: 'interview',
+    query: {
+      resumeId: resume.id,
+      resumeName: resume.name,
+      position: resume.position || '待定'
+    }
+  })
 }
 
 // 查看简历详情
@@ -595,6 +669,24 @@ const toggleEventStatus = async (event) => {
   }
 }
 
+// 处理事件点击
+const handleEventClick = (event) => {
+  if (event.type === 'interview') {
+    // 如果是面试事件，跳转到面试辅助页面
+    router.push({
+      name: 'interview',
+      query: {
+        interviewId: event.id
+      }
+    })
+  } else {
+    // 其他类型事件，打开编辑对话框
+    editEvent(event)
+  }
+}
+
+const router = useRouter()
+
 onMounted(() => {
   fetchEvents()
   fetchResumes()
@@ -614,6 +706,20 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 0 20px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px; /* 增加元素之间的间距 */
+}
+
+.header-right .el-input {
+  width: 200px; /* 设置搜索框宽度 */
+}
+
+.header-right .el-select {
+  width: 180px; /* 设置下拉选择框宽度 */
 }
 
 .schedule-main {

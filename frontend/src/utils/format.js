@@ -27,6 +27,24 @@ export const formatDate = (date, format = 'YYYY-MM-DD HH:mm:ss') => {
 }
 
 /**
+ * 格式化日期时间（带时间）
+ * @param {string|number|Date} date 日期对象、时间戳或日期字符串
+ * @returns {string} 格式化后的日期时间字符串
+ */
+export const formatDateTime = (date) => {
+  return formatDate(date, 'YYYY-MM-DD HH:mm:ss')
+}
+
+/**
+ * 格式化时间（仅时间）
+ * @param {string|number|Date} date 日期对象、时间戳或日期字符串
+ * @returns {string} 格式化后的时间字符串
+ */
+export const formatTime = (date) => {
+  return formatDate(date, 'HH:mm:ss')
+}
+
+/**
  * 格式化文件大小
  * @param {number} bytes 字节数
  * @returns {string} 格式化后的文件大小

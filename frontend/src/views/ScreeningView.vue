@@ -85,15 +85,23 @@
                       <div class="resume-info">
                         <h4>{{ resume.name }}</h4>
                         <p class="resume-date">上传时间：{{ formatDate(resume.create_time) }}</p>
-                        <p class="status-text">未通过</p>
                       </div>
                       <div class="resume-actions">
                         <el-button 
                           type="primary" 
                           size="small" 
+                          class="action-btn"
                           @click="handleStartAnalysis(resume)"
                         >
                           开始分析
+                        </el-button>
+                        <el-button 
+                          type="info" 
+                          size="small" 
+                          class="action-btn"
+                          @click.stop="handleDeleteResume(resume)"
+                        >
+                          删除
                         </el-button>
                       </div>
                     </div>
@@ -151,33 +159,7 @@
                 </div>
               </template>
               <div class="result-content">
-                <!-- 教育背景匹配 -->
-                <div class="result-item">
-                  <div class="item-header">
-                    <span class="item-title">教育背景</span>
-                    <el-tag 
-                      :type="selectedResume.screening_result.education_match ? 'success' : 'danger'"
-                      size="small"
-                    >
-                      {{ selectedResume.screening_result.education_match ? '符合' : '不符合' }}
-                    </el-tag>
-                  </div>
-                  <p class="item-detail">{{ selectedResume.screening_result.education_reason || '无详细说明' }}</p>
-                </div>
 
-                <!-- 工作经验匹配 -->
-                <div class="result-item">
-                  <div class="item-header">
-                    <span class="item-title">工作经验</span>
-                    <el-tag 
-                      :type="selectedResume.screening_result.experience_match ? 'success' : 'danger'"
-                      size="small"
-                    >
-                      {{ selectedResume.screening_result.experience_match ? '符合' : '不符合' }}
-                    </el-tag>
-                  </div>
-                  <p class="item-detail">{{ selectedResume.screening_result.experience_reason || '无详细说明' }}</p>
-                </div>
 
                 <!-- 自定义要求匹配 -->
                 <div class="result-item" v-if="selectedResume.screening_result.custom_requirements_match">
@@ -262,7 +244,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage, ElLoading } from 'element-plus'
+import { ElMessage, ElLoading, ElMessageBox } from 'element-plus'
 import { Plus, Search, UploadFilled } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils/format'
 import api from '@/api'
@@ -595,6 +577,42 @@ const handleStartAnalysis = async (resume) => {
     ElMessage.error('操作失败，请重试')
   }
 }
+
+// 处理删除简历
+const handleDeleteResume = async (resume) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除简历"${resume.name}"吗？此操作不可恢复。`,
+      '确认删除',
+      {
+        confirmButtonText: '确定删除',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+
+    const response = await api.deleteResume({
+      resumeId: resume.id
+    })
+
+    if (response.data.status === 200) {
+      ElMessage.success('简历删除成功')
+      // 重新获取简历列表
+      await fetchResumeList()
+      // 如果删除的是当前选中的简历，清空选中状态
+      if (selectedResumeId.value === resume.id) {
+        selectedResumeId.value = null
+      }
+    } else {
+      ElMessage.error(response.data.msg || '删除简历失败')
+    }
+  } catch (error) {
+    if (error !== 'cancel') {  // 忽略取消操作的错误
+      console.error('删除简历失败:', error)
+      ElMessage.error('删除简历失败，请重试')
+    }
+  }
+}
 </script>
 
 <style scoped>
@@ -630,56 +648,113 @@ const handleStartAnalysis = async (resume) => {
 
 .resume-list {
   height: calc(100% - 120px);
-  padding: 0 20px;
+  padding: 0 15px;
 }
 
 .resume-item {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   cursor: pointer;
-  transition: all 0.3s;
+  transition: all 0.2s ease-in-out;
+}
+
+.resume-item .el-card {
+  border-radius: 8px;
+  border: 1px solid #e0e0e0;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
 }
 
 .resume-item.active .el-card {
   border-color: var(--el-color-primary);
+  box-shadow: 0 2px 8px rgba(var(--el-color-primary-rgb), 0.2);
+}
+
+.resume-item:hover .el-card {
+  border-color: var(--el-color-primary-light-3);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
 }
 
 .resume-card-content {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding: 12px 15px;
 }
 
 .resume-info {
   flex: 1;
+  overflow: hidden;
+  margin-right: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
-.resume-info h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
-  color: #303133;
+.resume-info h3, .resume-info h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #2c3e50;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.4;
+  min-height: calc(1.4em * 2);
 }
 
 .resume-info h4 {
-  margin: 0 0 8px;
-  font-size: 16px;
-  color: #303133;
+  /* -webkit-line-clamp: 1; Removed as the common style now handles it */
+  /* The common style above now allows h4 to also wrap to 2 lines */
 }
 
 .resume-date {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 12px;
-  color: #909399;
+  color: #7f8c8d;
 }
 
 .status-text {
-  margin: 0;
-  font-size: 13px;
-  color: #f56c6c;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #e74c3c;
 }
 
 .resume-actions {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
+  flex-shrink: 0;
+}
+
+.resume-card-content > .el-tag {
+  flex-shrink: 0;
+  margin-left: 10px;
+}
+
+.el-tab-pane[name="failed"] .resume-card-content {
+  align-items: center;
+}
+
+.el-tab-pane[name="failed"] .resume-info {
+}
+
+.el-tab-pane[name="failed"] .resume-actions {
+  flex-direction: column;
+  align-items: stretch;
+  width: auto;
+  min-width: 70px;
+}
+
+.action-btn {
+  width: 100%;
+  height: 28px !important;
+  font-size: 12px !important;
+  padding: 0 8px !important;
+  min-width: auto !important;
+  box-sizing: border-box;
 }
 
 .screening-main {
@@ -796,15 +871,6 @@ const handleStartAnalysis = async (resume) => {
   justify-content: flex-end;
   gap: 12px;
   padding-top: 20px;
-}
-
-/* 添加一些动画效果 */
-.resume-item {
-  transition: transform 0.3s ease;
-}
-
-.resume-item:hover {
-  transform: translateY(-2px);
 }
 
 .el-button {

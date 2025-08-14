@@ -81,6 +81,14 @@ const api = {
     })
   },
 
+  // 根据多个职位模板评估简历
+  evaluateResumeWithPositions(resumeId, positionIds) {
+    return axios.post(`${base.baseUrl}/resume/evaluate_with_positions/`, {
+      resumeId,
+      positionIds
+    })
+  },
+
   // 获取事件列表
   getEvents() {
     return axios.get(`${base.baseUrl}/schedule/events`)
@@ -112,6 +120,47 @@ const api = {
   // 获取简历详情
   getResumeDetail(resumeId) {
     return axios.get(`${base.baseUrl}/resume/${resumeId}`)
+  },
+
+  // 删除简历
+  deleteResume(data) {
+    return axios.delete(`${base.baseUrl}/resume/${data.resumeId}`)
+  },
+
+  /**
+   * 评估结果文件相关接口
+   */
+  // 保存评估结果到文件
+  saveEvaluationFile(resumeId, templateIds, evaluationResult) {
+    return axios.post(`${base.baseUrl}/resume/save-evaluation-file`, {
+      resumeId,
+      templateIds,
+      evaluationResult
+    })
+  },
+
+  // 获取保存的评估结果
+  getEvaluationFile(resumeId, templateIds = '') {
+    const params = templateIds ? `?templateIds=${templateIds}` : ''
+    return axios.get(`${base.baseUrl}/resume/get-evaluation-file/${resumeId}${params}`)
+  },
+
+  // 检查是否存在评估结果
+  checkEvaluationExists(resumeId) {
+    return axios.get(`${base.baseUrl}/resume/check-evaluation-exists/${resumeId}`)
+  },
+
+  /**
+   * 面试相关接口
+   */
+  // 生成面试问题
+  generateInterviewQuestions(data) {
+    return axios.post(`${base.baseUrl}/interview/generate-questions`, data)
+  },
+
+  // 获取已保存的面试问题
+  getInterviewQuestions(candidateId) {
+    return axios.get(`${base.baseUrl}/interview/questions/${candidateId}`)
   }
 }
 

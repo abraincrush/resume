@@ -1,0 +1,45 @@
+{
+  "candidateId": 30,
+  "candidateName": "前端工程师 张亮.pdf",
+  "position": "前端开发工程师",
+  "questions": [
+    {
+      "question": "请详细描述你在项目中使用Element Plus的经历，以及如何解决其中遇到的样式或组件适配问题？",
+      "type": "技术问题",
+      "difficulty": "中等",
+      "evaluation_points": "考察候选人对Element Plus的具体使用经验和问题解决能力。",
+      "expected_answer": "候选人应能列举实际案例说明如何使用Element Plus构建界面，例如表格、对话框等，并提到调试或自定义样式的过程。",
+      "follow_up": "如果从未使用过Element Plus，你如何快速学习并应用到项目中？",
+      "related_skill": "Element Plus"
+    },
+    {
+      "question": "在团队协作中，你如何确保代码质量并推动代码评审的有效进行？",
+      "type": "行为问题",
+      "difficulty": "中等",
+      "evaluation_points": "评估候选人在团队中的代码质量管理经验。",
+      "expected_answer": "候选人应回答如何通过代码评审、自动化测试等方式提升代码质量，并分享自己参与过的具体实践。",
+      "follow_up": "如果发现团队成员提交了有明显问题的代码，你会如何处理？",
+      "related_skill": "团队协作"
+    },
+    {
+      "question": "假如你需要优化一个前端页面的加载性能，你会采取哪些步骤？",
+      "type": "情景问题",
+      "difficulty": "中等",
+      "evaluation_points": "考察候选人对前端性能优化的实际操作能力。",
+      "expected_answer": "候选人应提到分析工具（如Lighthouse）、懒加载、图片压缩、减少重绘和回流等方法。",
+      "follow_up": "如果优化后效果不明显，你会如何进一步排查问题？",
+      "related_skill": "问题解决"
+    },
+    {
+      "question": "在协成科技有限公司的项目中，你是如何实现用户登录模块的？有哪些技术难点？",
+      "type": "技术问题",
+      "difficulty": "中等",
+      "evaluation_points": "验证候选人在实际项目中负责的具体功能和技术细节。",
+      "expected_answer": "候选人应详细介绍登录模块的实现过程，包括前后端交互、token管理等内容。",
+      "follow_up": "如果需要支持多设备登录，你会如何设计解决方案？",
+      "related_skill": "Vue.js, Axios"
+    }
+  ],
+  "generatedTime": "2025-06-10T23:03:41.126608",
+  "version": "1.0"
+}

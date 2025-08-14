@@ -1,0 +1,90 @@
+{
+  "candidateId": 28,
+  "candidateName": "前端工程师 张亮.pdf",
+  "position": "前端开发工程师",
+  "questions": [
+    {
+      "question": "请描述一次你在项目中使用HTML5进行页面开发的具体场景，以及如何优化用户体验的？",
+      "type": "技术问题",
+      "difficulty": "中等",
+      "evaluation_points": "考察候选人对HTML5的实际应用能力及优化经验。",
+      "expected_answer": "期望回答包含具体案例，如Canvas、拖拽功能或离线存储等特性，并解释优化方式。",
+      "follow_up": "你有遇到过兼容性问题吗？是如何解决的？",
+      "related_skill": "HTML5"
+    },
+    {
+      "question": "你在项目中是否使用过Flexbox或Grid布局？如果有，请举例说明具体应用场景和实现方式。",
+      "type": "技术问题",
+      "difficulty": "中等",
+      "evaluation_points": "评估候选人对高级CSS布局特性的掌握程度。",
+      "expected_answer": "期望提及Flexbox或Grid在响应式设计中的实际应用案例。",
+      "follow_up": "如果需要兼容旧版浏览器，你会采取什么策略？",
+      "related_skill": "CSS"
+    },
+    {
+      "question": "请解释Axios的基本工作原理，并分享一个你在项目中使用Axios处理异步请求的例子。",
+      "type": "技术问题",
+      "difficulty": "困难",
+      "evaluation_points": "验证候选人对Axios的理解深度及其实际使用经验。",
+      "expected_answer": "期望详细说明Axios的拦截器、错误处理或并发请求等功能的应用。",
+      "follow_up": "如何处理大量并发请求时的性能问题？",
+      "related_skill": "Axios"
+    },
+    {
+      "question": "你对Element Plus与Element UI的区别了解多少？能否举一个迁移相关项目的例子？",
+      "type": "技术问题",
+      "difficulty": "中等",
+      "evaluation_points": "考察候选人对Element Plus的熟悉程度及迁移经验。",
+      "expected_answer": "期望明确指出两者差异并给出迁移过程中的关键点。",
+      "follow_up": "如果遇到样式不一致的问题，你是如何解决的？",
+      "related_skill": "Element Plus"
+    },
+    {
+      "question": "请分享一次你在团队中主导解决复杂技术问题的经历，包括问题背景、解决方案及结果。",
+      "type": "行为问题",
+      "difficulty": "中等",
+      "evaluation_points": "评估候选人的问题解决能力和团队协作精神。",
+      "expected_answer": "期望具体描述问题的复杂性、解决步骤及最终效果。",
+      "follow_up": "在这个过程中遇到了哪些挑战？是如何克服的？",
+      "related_skill": "问题解决"
+    },
+    {
+      "question": "你在影聚项目中负责了哪些模块的开发？请详细介绍其中的技术难点及解决方案。",
+      "type": "项目相关问题",
+      "difficulty": "中等",
+      "evaluation_points": "验证候选人在实际项目中的贡献和技术深度。",
+      "expected_answer": "期望明确列出参与模块、技术选型及解决的技术难题。",
+      "follow_up": "如果重新开发该项目，你会做哪些改进？",
+      "related_skill": "Vue.js"
+    },
+    {
+      "question": "伴手商家后台管理项目的性能优化有哪些具体的措施？请分享你的经验。",
+      "type": "项目相关问题",
+      "difficulty": "中等",
+      "evaluation_points": "评估候选人在性能优化方面的经验和方法论。",
+      "expected_answer": "期望提及代码优化、资源加载优化或服务端交互优化的具体实践。",
+      "follow_up": "这些优化带来了哪些可观测的效果？",
+      "related_skill": "前端性能优化"
+    },
+    {
+      "question": "假设你需要为新加入的同事编写一份关于Vue.js组件开发的技术文档，请简述你会包含哪些内容？",
+      "type": "情景问题",
+      "difficulty": "简单",
+      "evaluation_points": "考察候选人的技术文档撰写能力及逻辑表达。",
+      "expected_answer": "期望结构清晰，涵盖组件生命周期、props通信、事件机制等内容。",
+      "follow_up": "你会如何确保这份文档对初学者友好？",
+      "related_skill": "技术文档"
+    },
+    {
+      "question": "如果你需要从零开始学习一门新的前端框架（如Svelte），你会采取怎样的学习步骤？",
+      "type": "情景问题",
+      "difficulty": "简单",
+      "evaluation_points": "评估候选人的学习能力和适应新技术的潜力。",
+      "expected_answer": "期望提到官方文档阅读、示例代码实践及实际项目应用的学习路径。",
+      "follow_up": "你认为学习新技术的最大障碍是什么？如何克服？",
+      "related_skill": "学习能力"
+    }
+  ],
+  "generatedTime": "2025-06-10T19:01:14.154001",
+  "version": "1.0"
+}

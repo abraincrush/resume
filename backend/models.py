@@ -62,6 +62,9 @@ class Resume(db.Model, BaseModel):
     evaluation_date = db.Column(db.DateTime)  # 评估日期
     evaluation_status = db.Column(db.String(20))  # 评估状态
     
+    # 添加级联删除的 backref
+    evaluations = db.relationship('ResumeEvaluation', backref='resume', lazy=True, cascade='all, delete-orphan')
+
     def to_dict(self):
         return {
             'id': self.id,
@@ -71,5 +74,61 @@ class Resume(db.Model, BaseModel):
             'status': self.status,
             'create_time': self.create_time.strftime('%Y-%m-%d %H:%M:%S') if self.create_time else None,
             'screening_time': self.screening_time.strftime('%Y-%m-%d %H:%M:%S') if self.screening_time else None,
-            'screening_result': self.screening_result
+            'screening_result': self.screening_result,
+            'evaluation': self.evaluation,
+            'evaluation_date': self.evaluation_date.strftime('%Y-%m-%d %H:%M:%S') if self.evaluation_date else None,
+            'evaluation_status': self.evaluation_status
+        }
+
+class ResumeEvaluation(db.Model, BaseModel):
+    __tablename__ = 't_resume_evaluations'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    resume_id = db.Column(db.Integer, db.ForeignKey('t_resumes.id', ondelete='CASCADE'), nullable=False)
+    position_ids = db.Column(db.JSON)  # 存储评估时选择的职位ID列表
+    
+    # 评估结果
+    overall_match_score = db.Column(db.Integer)  # 总体匹配分数 0-100
+    education_matched = db.Column(db.Boolean)  # 学历是否匹配
+    education_comments = db.Column(db.Text)  # 学历匹配说明
+    
+    # 教育信息
+    education_info = db.Column(db.JSON)  # 包含学历、学校、专业、毕业时间等
+    
+    # 技能评估
+    skills_evaluation = db.Column(db.JSON)  # 技能评估详情列表
+    
+    # 工作经历
+    work_experiences = db.Column(db.JSON)  # 工作经历列表
+    
+    # AI评估建议
+    strengths = db.Column(db.JSON)  # 优势列表
+    weaknesses = db.Column(db.JSON)  # 劣势列表
+    overall_comments = db.Column(db.Text)  # 整体评价
+    interview_suggestions = db.Column(db.JSON)  # 面试建议列表
+    best_fit_position = db.Column(db.String(100))  # 最适合的职位（多职位评估时）
+    
+    # 评估元数据
+    is_multiple_positions = db.Column(db.Boolean, default=False)  # 是否为多职位评估
+    evaluation_type = db.Column(db.String(20), default='ai')  # 评估类型：ai, manual
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'resume_id': self.resume_id,
+            'position_ids': self.position_ids,
+            'overall_match_score': self.overall_match_score,
+            'education_matched': self.education_matched,
+            'education_comments': self.education_comments,
+            'education_info': self.education_info,
+            'skills_evaluation': self.skills_evaluation,
+            'work_experiences': self.work_experiences,
+            'strengths': self.strengths,
+            'weaknesses': self.weaknesses,
+            'overall_comments': self.overall_comments,
+            'interview_suggestions': self.interview_suggestions,
+            'best_fit_position': self.best_fit_position,
+            'is_multiple_positions': self.is_multiple_positions,
+            'evaluation_type': self.evaluation_type,
+            'create_time': self.create_time.strftime('%Y-%m-%d %H:%M:%S') if self.create_time else None,
+            'update_time': self.update_time.strftime('%Y-%m-%d %H:%M:%S') if self.update_time else None
         }

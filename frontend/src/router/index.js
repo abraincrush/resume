@@ -5,12 +5,13 @@ import HomeView from '../views/HomeView.vue'
 import HomeView2 from '../views/HomeView2.vue'
 import ScreeningView from '../views/ScreeningView.vue'
 import EvaluationView from '../views/EvaluationView.vue'
+import InterviewView from '../views/InterviewView.vue'
 
 const routes = [
   {
     path: '/',
     name: 'home',
-    component: HomeView
+    component: HomeView2
   },
   {
     path: '/login',
@@ -42,6 +43,12 @@ const routes = [
     path: '/schedule',
     name: 'Schedule',
     component: () => import('../views/ScheduleView.vue')
+  },
+  {
+    path: '/interview',
+    name: 'interview',
+    component: InterviewView,
+    meta: { requiresAuth: true }
   }
 ]
 
